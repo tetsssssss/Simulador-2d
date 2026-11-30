@@ -1,0 +1,26 @@
+# Sport American — Premium Overhaul (NFL): relatório da 1ª execução
+
+Fonte: `SPORT_AMERICAN_PREMIUM_OVERHAUL.zip` (PROMPT + PLANO + 7 mockups). Mockups usados só como direção de arte.
+
+## Feito (VERIFICADO)
+- **Camada de atributos premium** `nfl/src/ui/attrView.js` — só exibição; o motor segue lendo os 50 ratings 1–200 (física, IA, saves, lineups intactos).
+  - Escala de exibição 0–99 = round(rating/200×99).
+  - Atributos posicionais por grupo (QB, RB, WR, TE, OL, DL, LB, DB, K, P, LS), mais Físicos e Mentais. Todos são **views de ratings reais**; quando mistura 2+ ratings aparece `≈`.
+  - **OVR ponderado por posição** (pesos documentados em `OVR_WEIGHTS`) e **arquétipo** derivado (rótulo, não afeta jogo).
+  - Teste automático garante que nenhum atributo/peso referencia rating inexistente.
+- **Perfil do atleta** redesenhado: OVR 0–99, arquétipo, 3 colunas (Principais/Físicos/Mentais), pontos fortes/fracos em 0–99. Painel antigo de atributos completos preservado.
+- **Tokens de tema** da referência (#10151D, painéis #202936, texto #F3F5F7, vermelho #C92335, dourado #D6B45C), foco visível, layout 1 coluna ≤900 px.
+- Testes: `nfl/tests/attrview.test.mjs` (5), suíte NFL 49/49, smoke 33/33. Screenshot real: `docs/upgrade/evidence/nfl_perfil_premium.png`.
+
+## NÃO feito nesta rodada (honesto)
+- **Atributos sem equivalente nos dados** não foram criados: pocket awareness, read progression, play action, snap accuracy de C separado, hang time, gap discipline, edge contain, return vision (KR/PR), etc. Criá-los exigiria novos ratings + efeito no motor + testes pareados.
+- **Potencial / curvas de desenvolvimento**: os dados do NFL não registram potencial; não inventei. Simulação de 5/10/20 temporadas: não executada.
+- **Roster, depth chart, tabelas** ainda mostram OVR do motor (1–200); só o perfil usa 0–99 (escalas coexistem; indicado em tela: "motor: x/200").
+- Menu principal cinematográfico, hub de franquia, playbook com diagramas, HUD de partida, estatísticas avançadas, draft/finanças, virtualização de tabelas, métricas de frame time: **não iniciados**.
+- Android: não testado (sem aparelho). Medição de FPS em GPU real: não feita.
+
+## Compatibilidade de saves
+Nenhuma estrutura de save alterada (camada só de exibição).
+
+## Recomendação (crítica)
+O plano pede ~16 frentes; em uma sessão só a camada de dados + perfil é entregável com teste honesto. Ordem sugerida: (1) OVR 0–99 em roster/depth, (2) HUD de partida ligado ao motor, (3) hub de franquia com dados reais da carreira, (4) novos ratings só se houver efeito medido no motor.
