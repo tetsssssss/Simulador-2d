@@ -388,3 +388,6 @@ div.preset{display:flex}
 .fs-ball{width:10px;margin-left:-5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--red)}
 .fs-lab{color:var(--text);white-space:nowrap}.fs-lab b{color:#ff6b7a}
 .hud-compact .fieldstrip{display:none}
+
+.season-prog{display:flex;align-items:center;gap:10px;margin:10px 0;padding:6px 12px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;font-size:12px;font-weight:700}
+.sp-track{flex:1;height:8px;border-radius:4px;background:#0c1118;overflow:hidden}.sp-track i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold))}

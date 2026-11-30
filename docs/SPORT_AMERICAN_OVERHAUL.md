@@ -29,3 +29,8 @@ O plano pede ~16 frentes; em uma sessão só a camada de dados + perfil é entre
 - Placar/logos/posse/quarto/relógio/play clock/down&distance **já existiam** e são lidos do motor.
 - Novo: **faixa de posição de campo** (`nfl/src/ui/hudStrip.js`): bola, linha do 1º down, red zone, "Goal to go"; função pura do estado `g`, sem relógio próprio; oculta no modo HUD compacto e no fim de jogo. Teste `hudstrip.test.mjs`; suíte NFL 50/50; smoke 33/33; screenshot `docs/upgrade/evidence/nfl_hud_strip.png` (partida real em modo espectador).
 - **Fora do HUD por não existir no motor:** timeouts, flags/revisão, special teams, 2-minute drill (Settings já lista como não implementado). Não criei indicadores fictícios.
+
+## Rodada 4 — Hub de franquia (VERIFICADO)
+- O hub (Home) **já tinha** dados reais: recorde, posição na divisão/liga, próximo jogo, calendário, classificação, lesões, transações, notícias, destaques. Mantido.
+- Novo: barra de **progresso da temporada** (jogos disputados/total do calendário), **destaques do elenco em OVR 0–99**, botão **"Continuar"** na tela inicial (último save ativo, com equipe/temporada/semana/recorde reais).
+- **Não existe nos dados (não criado):** objetivos de temporada, finanças, contratos/salary cap. Screenshot: `docs/upgrade/evidence/nfl_hub.png`. Suíte NFL 50/50.
