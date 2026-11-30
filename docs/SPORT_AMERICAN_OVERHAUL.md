@@ -15,7 +15,7 @@ Fonte: `SPORT_AMERICAN_PREMIUM_OVERHAUL.zip` (PROMPT + PLANO + 7 mockups). Mocku
 ## NÃO feito nesta rodada (honesto)
 - **Atributos sem equivalente nos dados** não foram criados: pocket awareness, read progression, play action, snap accuracy de C separado, hang time, gap discipline, edge contain, return vision (KR/PR), etc. Criá-los exigiria novos ratings + efeito no motor + testes pareados.
 - **Potencial / curvas de desenvolvimento**: os dados do NFL não registram potencial; não inventei. Simulação de 5/10/20 temporadas: não executada.
-- **Roster, depth chart, tabelas** ainda mostram OVR do motor (1–200); só o perfil usa 0–99 (escalas coexistem; indicado em tela: "motor: x/200").
+- **Roster e depth chart** agora mostram o OVR ponderado 0–99 (filtro, ordenação e badge); a escolha dos titulares segue o motor (1–200). Outras tabelas (liga, trades) ainda em 1–200.
 - Menu principal cinematográfico, hub de franquia, playbook com diagramas, HUD de partida, estatísticas avançadas, draft/finanças, virtualização de tabelas, métricas de frame time: **não iniciados**.
 - Android: não testado (sem aparelho). Medição de FPS em GPU real: não feita.
 
