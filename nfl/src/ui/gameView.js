@@ -1,6 +1,7 @@
 // Partida 2D — presentation and control around the real engine. One fixed-step simulation clock (SIM_HZ)
 // decoupled from rendering: playback speed only changes how many fixed steps run per real second, never the math.
 // Modes (QUICK / COACH / SPECTATOR / SANDBOX / CAREER) differ only in who calls the plays; all run NFLPlay.
+import { stripHtml } from './hudStrip.js';
 import { step } from '../sim/playSim.js';
 import { applyPlayEvents } from '../sim/stats.js';
 import { createRenderer, CAMERAS } from './fieldRenderer.js';
@@ -62,7 +63,7 @@ export function mountGame(root, deps) {
   const userCallsDefense = () => sandbox || ((m.mode === 'COACH' || m.mode === 'CAREER') && defAbbr(g) === userTeam());
 
   root.innerHTML = `<div class="match ${disp.hudDensity === 'compact' ? 'hud-compact' : ''}">
-    <div class="scorebug" id="bug"></div>
+    <div class="scorebug" id="bug"></div><div class="fieldstrip" id="fstrip"></div>
     <div class="match-grid">
       <div class="field-col">
         <div class="field-wrap"><canvas id="fieldCanvas"></canvas>
@@ -182,6 +183,7 @@ export function mountGame(root, deps) {
       <div class="bug-mid"><div class="bug-clock"><span>${q}</span><b>${g.over ? '' : clockStr(g.clock)}</b>${awaiting ? `<em class="pclock ${view.playClock <= 10 ? 'low' : ''}" title="play clock">:${String(Math.max(0, Math.ceil(view.playClock))).padStart(2, '0')}</em>` : ''}</div>
       <div class="bug-down">${g.over ? `${esc(MODES[m.mode]?.label || '')}` : `<b>${downText(g)}</b><span>${esc(ballSpot(g))}</span>`}</div></div>
       ${side(H, g.homeScore, true)}`;
+    $('#fstrip').innerHTML = stripHtml(g, offAbbr(g), defAbbr(g));
   }
 
   // ---------- play call panel ----------

@@ -24,3 +24,8 @@ Nenhuma estrutura de save alterada (camada só de exibição).
 
 ## Recomendação (crítica)
 O plano pede ~16 frentes; em uma sessão só a camada de dados + perfil é entregável com teste honesto. Ordem sugerida: (1) OVR 0–99 em roster/depth, (2) HUD de partida ligado ao motor, (3) hub de franquia com dados reais da carreira, (4) novos ratings só se houver efeito medido no motor.
+
+## Rodada 3 — HUD de partida (VERIFICADO)
+- Placar/logos/posse/quarto/relógio/play clock/down&distance **já existiam** e são lidos do motor.
+- Novo: **faixa de posição de campo** (`nfl/src/ui/hudStrip.js`): bola, linha do 1º down, red zone, "Goal to go"; função pura do estado `g`, sem relógio próprio; oculta no modo HUD compacto e no fim de jogo. Teste `hudstrip.test.mjs`; suíte NFL 50/50; smoke 33/33; screenshot `docs/upgrade/evidence/nfl_hud_strip.png` (partida real em modo espectador).
+- **Fora do HUD por não existir no motor:** timeouts, flags/revisão, special teams, 2-minute drill (Settings já lista como não implementado). Não criei indicadores fictícios.

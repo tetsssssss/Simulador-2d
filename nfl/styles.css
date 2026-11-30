@@ -376,3 +376,15 @@ div.preset{display:flex}
 .pa-row b{text-align:right}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media(max-width:900px){.pa-grid{grid-template-columns:1fr}}
+
+/* ---------- HUD field strip ---------- */
+.fieldstrip{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:4px 10px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;font-size:11px;font-weight:700;color:var(--muted);min-height:26px}
+.fieldstrip:empty{display:none}
+.fs-track{position:relative;flex:1;height:10px;border-radius:5px;background:#0c1118;overflow:hidden}
+.fs-track i{position:absolute;top:0;bottom:0}
+.fs-rz{left:80%;right:0;background:rgba(201,35,53,.28)}
+.fs-gain{background:rgba(214,180,92,.35)}
+.fs-fd{width:3px;margin-left:-1px;background:var(--gold)}
+.fs-ball{width:10px;margin-left:-5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--red)}
+.fs-lab{color:var(--text);white-space:nowrap}.fs-lab b{color:#ff6b7a}
+.hud-compact .fieldstrip{display:none}
