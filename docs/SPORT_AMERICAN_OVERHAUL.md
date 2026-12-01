@@ -50,3 +50,10 @@ Verificação do que o motor realmente consome (`nfl/src/sim/*`):
 Conclusão: criar esses ratings agora seria display-only (número que não afeta o jogo) ou duplicata. Não criei.
 Para um rating novo valer, antes precisa existir a mecânica (play action, special teams). Anexar novos ratings ao fim de `ATTRIBUTES`
 preserva os valores atuais (o RNG por jogador é sequencial), mas qualquer consumo novo muda o `golden.json` e exige medição em seeds pareadas.
+
+## Rodada 6 — Playbook com diagramas
+
+- Nova tela **Playbook** (`#playbook`, menu TIME): 28 diagramas SVG gerados de `ROUTES`, `PLAYBOOK.pass/deep/run` e `DEF_CALLS`/`zoneDef` (`src/ui/playbookSvg.js`, `src/ui/views/playbook.js`). Só leitura; motor, saves e regras intactos.
+- Fidelidade: teste `playbook.test.mjs` compara cada rota desenhada com a geometria real de `initRoute` (todas as rotas, os dois lados) e garante que todo conceito/cobertura renderiza. Suíte NFL 52/52; smoke 33/33 (1ª rodada 32/33 por flake de rAF no MLB, esporte não tocado; 2ª rodada limpa).
+- Limites honestos: a corrida mostra a lane de projeto (`aim`) e os pulls como esquema, não a trajetória medida em jogo; rotas verticais saem do quadro (45 jd no motor); não há formações alternativas porque o motor tem uma só (11 personnel). Sem edição de jogadas (o motor não aceita playbook customizado).
+- Evidência: `docs/upgrade/evidence/nfl_playbook.png`, `nfl_playbook_defesa.png` (sem erros de JS).

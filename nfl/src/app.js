@@ -13,6 +13,7 @@ import { rosterView } from './ui/views/roster.js';
 import { playerView } from './ui/views/player.js';
 import { settingsView } from './ui/views/settings.js';
 import { careerView } from './ui/views/career.js';
+import { playbookView } from './ui/views/playbook.js';
 import { franchisesView, collegesView, tradesView, medicalView, rivalriesView, championsView, dataView } from './ui/views/misc.js';
 import { initMobileNav } from '../../core/ui/mobileNav.js';
 import { initPerfHud } from '../../core/ui/perfHud.js'; initMobileNav(); initPerfHud();   // diagnostic FPS overlay (off unless asu_perf=1)
@@ -28,12 +29,12 @@ window.__asu = state; // debug/test hook
 const NAV = [
   ['', [['home', 'Home', '⌂']]],
   ['JOGAR', [['play', 'Partida 2D', '▶'], ['career', 'Carreira & Saves', '★']]],
-  ['TIME', [['roster', 'Roster', '☰'], ['depth', 'Depth Chart', '⇅'], ['franchises', 'Franquias', '⛨']]],
+  ['TIME', [['roster', 'Roster', '☰'], ['depth', 'Depth Chart', '⇅'], ['playbook', 'Playbook', '✎'], ['franchises', 'Franquias', '⛨']]],
   ['GESTÃO', [['trades', 'Trades', '⇄'], ['medical', 'Médico', '✚']]],
   ['LIGA', [['rivalries', 'Rivalidades', '⚔'], ['champions', 'Campeões', '🏆'], ['colleges', 'Colleges', '🎓']]],
   ['SISTEMA', [['settings', 'Settings', '⚙'], ['data', 'Dados & Fotos', '⛁']]],
 ];
-const TITLES = { home: 'Home', play: 'Partida 2D', career: 'Carreira & Saves', roster: 'Roster', depth: 'Depth Chart', player: 'Perfil do atleta', franchises: 'Franquias', trades: 'Trade Center', medical: 'Departamento Médico', rivalries: 'Rivalidades', champions: 'Campeões', colleges: 'College Explorer', settings: 'Settings', data: 'Dados & Fotos' };
+const TITLES = { home: 'Home', play: 'Partida 2D', career: 'Carreira & Saves', roster: 'Roster', depth: 'Depth Chart', playbook: 'Playbook', player: 'Perfil do atleta', franchises: 'Franquias', trades: 'Trade Center', medical: 'Departamento Médico', rivalries: 'Rivalidades', champions: 'Campeões', colleges: 'College Explorer', settings: 'Settings', data: 'Dados & Fotos' };
 
 const $ = s => document.querySelector(s);
 const content = $('#content');
@@ -118,7 +119,7 @@ function render() {
   setTitle(TITLES[v] || 'Home');
   content.className = `content v-${v}`;
   const views = {
-    home: homeView, roster: c => rosterView(c, 'roster'), depth: c => rosterView(c, 'depth'), player: playerView, settings: settingsView, career: careerView,
+    home: homeView, roster: c => rosterView(c, 'roster'), depth: c => rosterView(c, 'depth'), playbook: playbookView, player: playerView, settings: settingsView, career: careerView,
     franchises: franchisesView, colleges: collegesView, trades: tradesView, medical: medicalView, rivalries: rivalriesView, champions: championsView, data: dataView,
     play: () => {
       setTitle('Partida 2D', 'Simulação 11×11 · motor físico 30 Hz · resultado emergente');

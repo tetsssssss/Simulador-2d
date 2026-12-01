@@ -391,3 +391,16 @@ div.preset{display:flex}
 
 .season-prog{display:flex;align-items:center;gap:10px;margin:10px 0;padding:6px 12px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;font-size:12px;font-weight:700}
 .sp-track{flex:1;height:8px;border-radius:4px;background:#0c1118;overflow:hidden}.sp-track i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold))}
+
+/* Playbook (diagramas) */
+.pb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:8px 0 18px}
+.pb-card{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:10px}
+.pb-h{font-weight:700;margin-bottom:6px}.pb-s{font-size:11.5px;color:var(--muted,#9aa6b5);margin-top:6px;line-height:1.4}
+.pb-svg{width:100%;height:auto;display:block;border-radius:6px}.pb-bg{fill:#14301f}
+.pb-yd{stroke:#ffffff22;stroke-width:1}.pb-los{stroke:var(--red);stroke-width:2}
+.pb-route{stroke:var(--gold);stroke-width:2.2}.pb-dash{stroke-dasharray:4 3}.pb-dash2{stroke:#9fb4cc;stroke-dasharray:3 3}.pb-rush{stroke:var(--red)}
+.pb-arrow{fill:var(--gold)}.pb-arrow2{fill:#9fb4cc}.pb-arrow3{fill:var(--red)}
+.pb-ol{fill:#e8edf3;stroke:#0008}.pb-wr{fill:var(--gold);stroke:#0008}.pb-qb{fill:#fff;stroke:var(--red);stroke-width:2}
+.pb-def{fill:#4a90d9;stroke:#0008}.pb-rusher{fill:var(--red);stroke:#0008}.pb-offdim{fill:#ffffff40}
+.pb-zone{fill:#4a90d922;stroke:#4a90d977;stroke-dasharray:3 2}.pb-deep{fill:#4a90d915}.pb-man{stroke:#4a90d9;stroke-width:1.2;stroke-dasharray:2 2}
+.pb-t{font-size:6px;fill:#10151D;text-anchor:middle;font-weight:700;pointer-events:none}
