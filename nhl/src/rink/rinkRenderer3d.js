@@ -1,6 +1,7 @@
 // NHL renderer on the PlayCanvas stage: reads the SAME state the 2D rink renderer reads (state.players, state.puck, state.events) and draws it in 3D.
 //   render(state, alpha, opts)  opts: { camera: PUCK|BROADCAST|TACTICAL|FULL, selected (id) }     pick(px,py) -> player object | null
 import { createProps } from '../../../core/render3d/props.js';
+import { athleteIdentity } from '../../../core/char3d/factory.js';
 import { createAthleteFactory, worldFromSim } from '../../../core/render3d/athletes.js';
 import { createRink, rinkCamera, FT } from '../../../core/render3d/rinkScene.js';
 import { replayStart, replayDue } from '../../../core/render3d/replayEvents.js';
@@ -80,7 +81,7 @@ export function createNhlRenderer3d(stage, { canvas3d, base = '/' } = {}) {
       if (p.onBench) continue; present.add(p.id);
       let a = slot.get(p.id); if (!a) { const pool = p.goalie ? goalies : skaters; a = pool.find(x => !x.used) || null; if (!a) continue; a.used = true; a.pid = p.id; slot.set(p.id, a); a.entity.enabled = true; }
       const team = state[p.team] || {}, tk = `${team.color}|${team.color2}`; if (a.tk !== tk) { a.setTeam(team.color, team.color2); a.tk = tk; a.idk = ''; }
-      if (a.idk !== `${p.num}|${p.last}`) { a.idk = `${p.num}|${p.last}`; a.setIdentity?.({ number: p.num, name: p.last, jersey: team.color }); }
+      if (a.idk !== `${p.num}|${p.last}`) { a.idk = `${p.num}|${p.last}`; a.setIdentity?.({ number: p.num, name: p.last, jersey: team.color }); a.setLook?.(athleteIdentity({ sport: 'nhl', id: p.pid ?? p.id, pos: p.pos || (p.goalie ? 'G' : 'C'), age: p.age })); }
       a.p = p; a.setPosition('nhl', lerp(p.px ?? p.x, p.x, k), lerp(p.py ?? p.y, p.y, k)); a.setFacing(p.facing || 0);
       const want = skaterClip(p, actOf(p.id, state));
       if (a.has(want.clip) && (want.oneShot ? a.token !== want.token : a.clip !== want.clip)) { a.play(want.clip, { loop: want.loop, blend: want.oneShot ? 0.06 : 0.15 }); a.token = want.token || null; }

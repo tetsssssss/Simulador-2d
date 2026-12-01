@@ -1,6 +1,7 @@
 // MLB renderer on the PlayCanvas stage: reads the SAME state the 2D renderer reads (state.fielders / batter / runners / ball / events) and draws it in 3D.
 //   render(state, alpha, opts)  opts: { camera: BROADCAST|BATTER|PITCHER|INFIELD|BALL|TACTICAL|FULL, selected }     pick(px,py) -> entity | null
 import { createProps } from '../../../core/render3d/props.js';
+import { athleteIdentity } from '../../../core/char3d/factory.js';
 import { createAthleteFactory, worldFromSim } from '../../../core/render3d/athletes.js';
 import { createDiamond, diamondCamera, FT } from '../../../core/render3d/diamondScene.js';
 import { replayStart, replayDue } from '../../../core/render3d/replayEvents.js';
@@ -82,7 +83,7 @@ export function createMlbRenderer3d(stage, { canvas3d, base = '/' } = {}) {
       let a = slot.get(e.id); if (!a) { a = pool.find(x => !x.used); if (!a) continue; a.used = true; slot.set(e.id, a); a.entity.enabled = true; }
       const team = state[e.team] || {}, tk = `${team.color}|${team.color2}`; if (a.tk !== tk) { a.setTeam(team.color, team.color2); a.tk = tk; a.idk = ''; }
       const px = e.px ?? e.x, py = e.py ?? e.y; a.e = e; a.setPartVisible('asu_bat', kind === 'batter');
-      if (a.idk !== `${e.num}|${e.last}`) { a.idk = `${e.num}|${e.last}`; a.setIdentity?.({ number: e.num, name: e.last, jersey: team.color }); } a.setPosition('mlb', lerp(px, e.x, k), lerp(py, e.y, k)); a.setFacing(e.facing ?? 0);
+      if (a.idk !== `${e.num}|${e.last}`) { a.idk = `${e.num}|${e.last}`; a.setIdentity?.({ number: e.num, name: e.last, jersey: team.color }); a.setLook?.(athleteIdentity({ sport: 'mlb', id: e.pid ?? e.id, pos: e.pos, age: e.age, hand: e.bats ? { bats: e.bats, throws: e.throws } : null })); } a.setPosition('mlb', lerp(px, e.x, k), lerp(py, e.y, k)); a.setFacing(e.facing ?? 0);
       const role = roleOf(e, kind), speed = (Math.hypot(e.x - px, e.y - py) * 30) / 3, want = playerClip(e, role, { speed, hasBall: state.ball?.holder === e.id }, actOf(e.id, state));
       if (a.has(want.clip) && (want.oneShot ? a.token !== want.token : a.clip !== want.clip)) { a.play(want.clip, { loop: want.loop, blend: want.oneShot ? 0.06 : 0.15 }); a.token = want.token || null; }
     }

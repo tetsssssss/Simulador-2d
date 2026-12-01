@@ -1,6 +1,7 @@
 // NFL renderer on the PlayCanvas stage: reads the SAME simulation state the 2D renderer reads (sim.ents, sim.ball, sim.events…) and draws it in 3D.
 // Nothing here changes the simulation. Decisions are in render3dLogic.js (pure, tested); animation events reuse animationMap.js; fouls / signals reuse penalties.js.
 //   render(sim, alpha, opts)  opts: { teams:{off,def,home,away}, camera (preset|null), huddle (0..1|null), selected (id) }
+import { athleteIdentity } from '../../../core/char3d/factory.js';
 import { createAthleteFactory, worldFromSim } from '../../../core/render3d/athletes.js';
 import { createWeather, weatherPref } from '../../../core/render/weather.js';
 import { createStadium } from '../../../core/render3d/stadium.js';
@@ -52,7 +53,8 @@ export async function createNflRenderer3d(stage, { canvas3d, base = '/' } = {}) 
     const sc = sideColors(opts.teams?.off, opts.teams?.def), key = `${opts.teams?.off}|${opts.teams?.def}`;
     sim.ents.forEach((e, i) => { const a = pool[i]; if (!a) return; byId.set(e.id, a); a.e = e; a.token = null;
       const side = e.side; if (tintKey !== key || a.side !== side) { a.setTeam(...sc[side]); a.side = side; }
-      a.number = e.jersey ?? e.p?.jersey_number ?? ''; a.name = e.name || e.p?.full_name || ''; a.setIdentity?.({ number: a.number, name: a.name, jersey: sc[side][0] }); });
+      a.number = e.jersey ?? e.p?.jersey_number ?? ''; a.name = e.name || e.p?.full_name || ''; a.setIdentity?.({ number: a.number, name: a.name, jersey: sc[side][0] });
+      const pid = e.p?.gsis_id || e.id; if (a.lookId !== pid) { a.lookId = pid; a.setLook?.(athleteIdentity({ sport: 'nfl', id: pid, pos: e.p?.depth_chart_position || e.p?.position, height: e.p?.height, weight: e.p?.weight, age: e.p?.age })); } });
     tintKey = key; field.setLines(sim.losX, sim.losX + sim.distance);
   }
 

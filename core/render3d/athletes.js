@@ -11,6 +11,9 @@ export const MODELS = Object.freeze({
   goalie: { hd: 'assets/models3d/goalie_hd.glb', lo: 'assets/models3d/goalie.glb' },
   ref: { hd: 'assets/models3d/ref_hd.glb', lo: 'assets/models3d/ref.glb' },
   baseball: { hd: 'assets/models3d/baseball_hd.glb', lo: 'assets/models3d/baseball.glb' },
+  // Meshy sculpts (assets/models/meshy) rigged to the game skeleton by tools/blender/athlete_import.py — evaluated in the Character Lab
+  football_meshy: { hd: 'exports/anim/athlete_football_hd.glb', lo: 'assets/models3d/football.glb' },
+  hockey_meshy: { hd: 'exports/anim/athlete_hockey_hd.glb', lo: 'assets/models3d/hockey.glb' },
 });
 export const ZONES = ['asu_jersey', 'asu_pants', 'asu_skin', 'asu_boots', 'asu_helmet', 'asu_trim', 'asu_accent', 'asu_dark'];   // zones are matched by material NAME (guarded by tests/models3d.test.mjs)
 export const modelUrl = (kit, hd = true, base = '/') => { const m = MODELS[kit]; if (!m) throw new Error(`unknown 3D kit "${kit}"`); return base + ((hd && m.hd) || m.lo); };
@@ -18,7 +21,7 @@ export const modelUrl = (kit, hd = true, base = '/') => { const m = MODELS[kit];
 // Team colours per zone, 0..1 RGB. Same rules as the 2D sprite sheets: helmet = jersey colour, pants = pantsColorFor(kit), accent = secondary colour; referees are never tinted.
 export function zoneColors(kit, color = '#1d4ed8', color2 = '#ffffff') {
   if (kit === 'ref') return {};
-  const n = c => parseColor(c).map(v => v / 255), kk = kit === 'goalie' ? 'hockey' : kit;
+  const n = c => parseColor(c).map(v => v / 255), kk = kit === 'goalie' ? 'hockey' : kit.replace('_meshy', '');
   return { asu_jersey: n(color), asu_helmet: n(color), asu_pants: n(pantsColorFor(kk, color, color2)), asu_accent: n(color2) };
 }
 // Animation tracks by clip id. PlayCanvas names glTF animations "<file>/animation/<n>"; the game's id is the track's own name (resource.name).
@@ -32,8 +35,30 @@ const UNIT = { nfl: 0.9144, nhl: 0.3048, mlb: 0.3048 };
 export const worldFromSim = (sport, x, y, h = 0) => { const u = UNIT[sport] ?? 1; return [x * u, h, -y * u]; };
 export const yawFromFacing = f => (f * 180) / Math.PI;
 
+// Per-athlete body proportions (core/char3d/factory.js → identity.body) as bone scale multipliers. Every animation key
+// in the rig has scale 1 (checked: 9 702 keys, max deviation 4e-7), so the scale is written as an ABSOLUTE value after
+// the animation is evaluated (app 'prerender'); it never compounds. Children of a non-uniformly scaled bone get the
+// inverse so the head / arms keep their own shape. Pure, unit-tested.
+export function boneScales(body) {
+  if (!body) return null;
+  const { height = 1, shoulder = 1, girth = 1, arm = 1, leg = 1, legGirth = 1 } = body;
+  const w = (shoulder + girth) / 2;                       // torso: width (x) from shoulders, depth (z) from girth
+  return {
+    root: [height, height, height],
+    spine: [shoulder, 1, girth],
+    head: [1 / shoulder, 1, 1 / girth],
+    upper_F: [w / shoulder, arm, w / girth], upper_B: [w / shoulder, arm, w / girth],   // arm thickness follows the build, length from `arm`
+    // the forearm carries the hands AND rigid equipment (stick, bat, glove): undo the upper-arm scale so it keeps its real size
+    fore_F: [shoulder / w, 1 / arm, girth / w], fore_B: [shoulder / w, 1 / arm, girth / w],
+    thigh_F: [legGirth, leg, legGirth], thigh_B: [legGirth, leg, legGirth],
+  };
+}
+
 export function createAthleteFactory(stage, { base = '/' } = {}) {
   const { pc, app } = stage; const containers = new Map(), teamMats = new Map(), clones = [];
+  const shaped = new Set();   // athletes with a body look: their bone scales are re-applied every frame after the animation
+  const onPre = () => { for (const a of shaped) a._applyBody(); };
+  app.on?.('prerender', onPre);
   const load = (kit, hd = true) => {
     const url = modelUrl(kit, hd, base); if (containers.has(url)) return containers.get(url);
     const p = new Promise((res, rej) => app.assets.loadFromUrl(url, 'container', (err, asset) => (err ? rej(new Error(`${url}: ${err}`)) : res({ asset, clips: buildClipIndex(asset.resource.animations), url }))));
@@ -58,7 +83,7 @@ export function createAthleteFactory(stage, { base = '/' } = {}) {
     entity.addComponent('anim', { activate: true });
     const zc = zoneColors(kit, color, color2), cloth = /_hd\.glb/.test(model.url || '');
     entity.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { const z = mi.material?.name; if (zc[z]) mi.material = tinted(mi.material, z, zc[z], cloth); if (cloth && !mi.material.diffuseVertexColor) { mi.material.diffuseVertexColor = true; mi.material.update(); } }));   // baked ambient occlusion (COLOR_0) multiplies every material
-    const states = new Set(); let current = null;
+    const states = new Set(); let current = null, look = null;
     // Identity decals (back number + name, chest number, face plate), created on the first setIdentity() call; the rig has no UVs so they are quads on the bones.
     let dec = null, decKey = '', jerseyCss = color;
     const spec = DECAL_SPECS[cloth && DECAL_SPECS[kit + '_hd'] ? kit + '_hd' : kit] || {};   // own-HD goalie has a slimmer chest protector than the low-poly one
@@ -96,10 +121,18 @@ export function createAthleteFactory(stage, { base = '/' } = {}) {
       get decals() { return !!dec; },
       // show / hide the mesh parts that use a given material (e.g. the bat 'asu_bat': only the batter holds it). Returns how many parts were found.
       setPartVisible(materialName, visible) { let n = 0; entity.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { if (mi.material?.name === materialName) { mi.visible = !!visible; n++; } })); return n; },
+      // Visual identity from core/char3d/factory.js: body proportions (bone scales) + skin tone. Never affects the simulation.
+      setLook(identity) {
+        const sc = boneScales(identity?.body); look = sc ? { sc, bones: Object.fromEntries(Object.keys(sc).filter(k => k !== 'root').map(k => [k, entity.findByName(k)])) } : null;
+        if (look) { entity.setLocalScale(...sc.root); shaped.add(api); } else { entity.setLocalScale(1, 1, 1); shaped.delete(api); }
+        if (identity?.skin) { const rgb = parseColor(identity.skin).map(v => v / 255); entity.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { if (mi.material?.name === 'asu_skin') mi.material = tinted(mi.material, 'asu_skin', rgb, cloth); })); }
+        return !!look;
+      },
+      _applyBody() { if (!look || !entity.enabled) return; for (const [k, b] of Object.entries(look.bones)) if (b) b.setLocalScale(...look.sc[k]); },
       setTeam(color, color2) { jerseyCss = color; if (dec) { decKey = ''; } const z = zoneColors(kit, color, color2); entity.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { const n = mi.material?.name; /* clones keep the zone name */ if (z[n]) mi.material = tinted(mi.material, n, z[n], cloth); })); },
-      dispose() { if (dec) for (const d of Object.values(dec)) if (d) { d.tex.destroy(); d.mat.destroy(); } entity.destroy(); },
+      dispose() { shaped.delete(api); if (dec) for (const d of Object.values(dec)) if (d) { d.tex.destroy(); d.mat.destroy(); } entity.destroy(); },
     };
     return api;
   }
-  return { load, spawn, dispose() { clones.splice(0).forEach(m => m.destroy()); teamMats.clear(); for (const p of containers.values()) p.then(c => c.asset.unload?.()).catch(() => {}); containers.clear(); } };
+  return { load, spawn, dispose() { app.off?.('prerender', onPre); shaped.clear(); clones.splice(0).forEach(m => m.destroy()); teamMats.clear(); for (const p of containers.values()) p.then(c => c.asset.unload?.()).catch(() => {}); containers.clear(); } };
 }
