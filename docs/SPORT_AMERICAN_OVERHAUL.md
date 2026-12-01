@@ -34,3 +34,19 @@ O plano pede ~16 frentes; em uma sessão só a camada de dados + perfil é entre
 - O hub (Home) **já tinha** dados reais: recorde, posição na divisão/liga, próximo jogo, calendário, classificação, lesões, transações, notícias, destaques. Mantido.
 - Novo: barra de **progresso da temporada** (jogos disputados/total do calendário), **destaques do elenco em OVR 0–99**, botão **"Continuar"** na tela inicial (último save ativo, com equipe/temporada/semana/recorde reais).
 - **Não existe nos dados (não criado):** objetivos de temporada, finanças, contratos/salary cap. Screenshot: `docs/upgrade/evidence/nfl_hub.png`. Suíte NFL 50/50.
+
+## Rodada 5 — Novos ratings (análise, sem alteração de motor)
+
+Verificação do que o motor realmente consome (`nfl/src/sim/*`):
+
+| Rating do plano | Consumidor no motor? | Veredito |
+|---|---|---|
+| Pocket awareness | `awareness` + `composure` já decidem sair da pocket, jogar fora e sobreviver à pressão (`qb.js` l.100, 197–246) | Duplicaria rating existente |
+| Read progression | `decisionMaking`/`awareness`/`anticipation` definem `evalTime` e a troca de leitura (`qb.js` l.43, 222–234) | Duplicaria rating existente |
+| Play action | Não existe play action no motor | Sem consumidor: seria rating de enfeite |
+| Hang time / return vision | Não existe special teams nem retorno | Sem consumidor |
+| Ball security | `carrying` já existe | Duplicaria |
+
+Conclusão: criar esses ratings agora seria display-only (número que não afeta o jogo) ou duplicata. Não criei.
+Para um rating novo valer, antes precisa existir a mecânica (play action, special teams). Anexar novos ratings ao fim de `ATTRIBUTES`
+preserva os valores atuais (o RNG por jogador é sequencial), mas qualquer consumo novo muda o `golden.json` e exige medição em seeds pareadas.
