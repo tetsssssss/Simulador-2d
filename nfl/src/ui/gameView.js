@@ -13,7 +13,7 @@ import { showFinal, hideFinal } from '../../../core/ui/finalOverlay.js';
 import { nflFinalData } from './final.js';
 import {
   newGameState, offAbbr, defAbbr, clockStr, ballSpot, downText, makeLineupCache, cpuOffenseCall, cpuDefenseCall,
-  snap, applyPlay, summarize, logText, runFamilies, passConcepts, defCalls, conceptLabel, simulateRest, PLAY_TYPES,
+  snap, applyPlay, applySpecial, cpuSpecialCall, summarize, logText, runFamilies, passConcepts, defCalls, conceptLabel, simulateRest, PLAY_TYPES,
 } from '../game/match.js';
 import { createPresentation } from '../../../core/presentation/presentationEngine.js';
 import { createCommentary } from '../../../core/commentary/commentaryEngine.js';
@@ -177,7 +177,7 @@ export function mountGame(root, deps) {
     const A = teamBy(g.away), H = teamBy(g.home), pos = offAbbr(g);
     const side = (T, score, right) => `<div class="bug-team ${right ? 'right' : ''} ${pos === T.abbr && !g.over ? 'has-ball' : ''}" style="--tc:${T.color || '#24364d'}">
       ${teamLogo(T, 'md')}<div class="bug-name"><b>${esc(T.abbr)}</b><small>${esc(T.name.split(' ').slice(-1)[0])}</small></div><span class="bug-score">${score}</span><i class="poss" title="posse">●</i></div>`;
-    const q = g.over ? 'FINAL' : `${['1st', '2nd', '3rd', '4th'][Math.min(4, g.quarter) - 1]}`;
+    const q = g.over ? 'FINAL' : `${['1st', '2nd', '3rd', '4th'][g.quarter - 1] || 'OT'}`;
     const awaiting = view.phase === 'AWAIT' && !g.over;
     $('#bug').innerHTML = `${side(A, g.awayScore, false)}
       <div class="bug-mid"><div class="bug-clock"><span>${q}</span><b>${g.over ? '' : clockStr(g.clock)}</b>${awaiting ? `<em class="pclock ${view.playClock <= 10 ? 'low' : ''}" title="play clock">:${String(Math.max(0, Math.ceil(view.playClock))).padStart(2, '0')}</em>` : ''}</div>
@@ -205,6 +205,7 @@ export function mountGame(root, deps) {
       body += `<div class="call-sec"><h5>RUN</h5><div class="run-grid">${runFamilies().map(f => `<div class="run-fam"><span>${esc(f.label)}</span><button data-call="run:${f.L}" class="${sel === 'run:' + f.L ? 'on' : ''}">◀ L</button><button data-call="run:${f.R}" class="${sel === 'run:' + f.R ? 'on' : ''}">R ▶</button></div>`).join('')}</div></div>
         ${['pass', 'deep'].map(t => `<div class="call-sec"><h5>${PLAY_TYPES[t]}</h5><div class="pass-grid">${passConcepts(t).map(c => `<button data-call="${t}:${c.key}" title="${esc(c.routes)}" class="${sel === t + ':' + c.key ? 'on' : ''}"><b>${esc(c.label)}</b><small>${esc(c.routes.replace(/ · RB:CHECK/, ''))}</small></button>`).join('')}</div></div>`).join('')}`;
     }
+    if (off && !sandbox && g.down === 4) body += `<div class="call-sec"><h5>4ª DESCIDA</h5><div class="pass-grid"><button data-special="PUNT"><b>Punt</b></button><button data-special="FG"><b>Field goal</b><small> ${100 - g.ballOn + 17} jd</small></button></div></div>`;
     if (def) body += `<div class="call-sec"><h5>DEFENSE</h5><div class="def-grid">${defCalls().map(d => `<button data-dcall="${d.key}" class="${view.sel.def === d.key ? 'on' : ''}">${esc(d.label)}</button>`).join('')}</div></div>`;
     if (!off && !def) body += `<p class="muted">A CPU chama as jogadas dos dois times. Use <b>Next Play</b> ou ligue <b>Auto Play</b>.</p>`;
     const needBoth = sandbox;
@@ -220,6 +221,7 @@ export function mountGame(root, deps) {
       if (!needBoth && !off) return userSnap();
       drawCallPanel();
     });
+    p.querySelectorAll('[data-special]').forEach(b => b.onclick = () => runCall({ special: b.dataset.special }));
     $('#snapBtn') && ($('#snapBtn').onclick = userSnap);
     $('#replayBtn') && ($('#replayBtn').onclick = () => { if (sb.last) runCall(sb.last.call, sb.last.seedN); });
     $('#cpuCallBtn').onclick = () => runCall(cpuCall());
@@ -247,10 +249,12 @@ export function mountGame(root, deps) {
 
   function parseOff(sel) { const [playType, concept] = sel.split(':'); return { playType, concept }; }
   function cpuCall() {
+    if (!sandbox && !userCallsOffense()) { const sp = cpuSpecialCall(g, lineups()); if (sp) return { special: sp }; }
     const o = userCallsOffense() && view.sel.off ? parseOff(view.sel.off) : cpuOffenseCall(g);
     return { ...o, defCall: userCallsDefense() && view.sel.def ? view.sel.def : cpuDefenseCall(g) };
   }
   function userSnap() {
+    if (!sandbox && !userCallsOffense()) { const sp = cpuSpecialCall(g, lineups()); if (sp) return runCall({ special: sp }); }
     const o = userCallsOffense() ? (view.sel.off ? parseOff(view.sel.off) : null) : cpuOffenseCall(g);
     if (!o) { toast('Escolha uma jogada de ataque'); return; }
     // Sandbox without a coverage pick → CPU coverage; Coach on defense always picks (clicking a coverage snaps).
@@ -270,6 +274,7 @@ export function mountGame(root, deps) {
     if (sandbox) applySandboxSituation();
     const ls = lineups();
     if (ls.offense.length < 11 || ls.defense.length < 11) { toast('Roster indisponível: sincronize em Dados & Fotos.'); return; }
+    if (call.special && !sandbox) return runSpecial(call.special, ls);
     let s;
     try {
       if (sandbox) {
@@ -297,7 +302,7 @@ export function mountGame(root, deps) {
       applyPlayEvents(g.box, s.result.events, ls.who, offAbbr(g));
       sum = summarize(s, ls.who);
       g.log.unshift({ q: '', clock: `seed #${sb.last.seedN}`, off: offAbbr(g), situation: `${downText(g)} · ${ballSpot(g)}`, text: `${logText(sum)} (vs ${s.call.defLabel})`, why: sum.why?.why || '', tone: sum.tone, kind: 'play' });
-    } else { const res = applyPlay(g, s, ls.who); sum = res.sum; emitAfterPlay(before, res.notes); }
+    } else { const res = applyPlay(g, s, ls.who, ls.st, ls.stDef); sum = res.sum; emitAfterPlay(before, res.notes); }
     view.lastSum = sum;
     $('#resultPop').innerHTML = resultCard(sum) + (sandbox ? '' : `<div class="rp-next">${g.over ? 'FINAL' : `${esc(downText(g))} · ${esc(ballSpot(g))}`}</div>`);
     $('#resultPop').classList.add('show');
@@ -308,6 +313,18 @@ export function mountGame(root, deps) {
     drawAll();
   }
 
+  // Punt / field goal: resolved instantly at the game level (src/game/specialTeams.js), no play animation.
+  function runSpecial(kind, ls) {
+    const before = { off: offAbbr(g), def: defAbbr(g), down: g.down, quarter: g.quarter };
+    const res = applySpecial(g, kind, ls); emitAfterPlay(before, res.notes);
+    view.sel = { off: null, def: null }; view.lastSum = res.sum;
+    $('#resultPop').innerHTML = resultCard(res.sum) + `<div class="rp-next">${g.over ? 'FINAL' : `${esc(downText(g))} · ${esc(ballSpot(g))}`}</div>`;
+    $('#resultPop').classList.add('show');
+    view.phase = 'AWAIT'; view.resultAt = performance.now(); view.playClock = 40;
+    $('#callTag').innerHTML = ''; persist(); preview(); syncControls();
+    if (g.over) onOver();
+    drawAll();
+  }
   function persist() { deps.onProgress?.(m); }
   function onOver() {
     view.auto = false; deps.onGameOver?.(m);

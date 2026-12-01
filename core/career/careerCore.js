@@ -204,7 +204,7 @@ async function playGame(spec, c, h, a, rng, { engine, onProgress } = {}) {
   let res = null;
   const ext = c.extResult;
   if (ext && ext.h === h && ext.a === a && ext.key === gameKey(c)) { res = { hs: ext.hs, as: ext.as, ot: !!ext.ot, lines: ext.lines || [], engine: true, from2d: true }; delete c.extResult; }
-  if (!res && engine && spec.simulateGame) { try { res = await spec.simulateGame(c, h, a, `${c.seed}-${c.season}-${c.phase}-${c.slate}-${h}${a}`, { onProgress }); res.engine = true; } catch (e) { console.warn('engine sim failed, quick result', e); res = null; } }
+  if (!res && engine && spec.simulateGame) { try { res = await spec.simulateGame(c, h, a, `${c.seed}-${c.season}-${c.phase}-${c.slate}-${h}${a}`, { onProgress, postseason: c.phase === 'PLAYOFFS' }); res.engine = true; } catch (e) { console.warn('engine sim failed, quick result', e); res = null; } }
   if (!res) {
     const r = quickResult(spec, teamRating(spec, c, h), teamRating(spec, c, a), rng);
     res = { ...r, box: null };

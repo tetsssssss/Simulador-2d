@@ -8,6 +8,7 @@ import { FOUL_LABEL } from '../sim/fouls.js';
 import { PLAYBOOK, DEF_CALLS } from '../sim/formation.js';
 import { emptyBox, applyPlayEvents } from '../sim/stats.js';
 import { createRng, hashSeed } from '../core/rng.js';
+import { specialists, fourthDownChoice, resolveFieldGoal, resolvePunt, resolveExtraPoint } from './specialTeams.js';
 
 export const PLAY_TYPES = { run: 'RUN', pass: 'SHORT PASS', deep: 'DEEP PASS' };
 
@@ -61,7 +62,7 @@ export function makeLineupCache(getRoster) {
         const ls = buildLineups(roster, off, def), who = {};
         for (const p of ls.offense) who[p.gsis_id || p.full_name] = { name: p.full_name, team: off, pos: p.position, p };
         for (const p of ls.defense) who[p.gsis_id || p.full_name] = { name: p.full_name, team: def, pos: p.position, p };
-        cache.set(key, { ...ls, who });
+        cache.set(key, { ...ls, who, st: specialists(roster, off), stDef: specialists(roster, def) });
       }
       return cache.get(key);
     },
@@ -155,22 +156,28 @@ export function logText(sum) {
 }
 
 // Apply one finished play to the game state. Returns { sum, notes[] } (notes = TD, first down, turnover, ...).
-export function applyPlay(g, sim, who) {
+export function applyPlay(g, sim, who, st = {}, stDef = {}) {
   const r = sim.result, off = offAbbr(g), def = defAbbr(g);
   applyPlayEvents(g.box, r.events, who, off);
   for (const e of sim.ents) g.energy[e.id] = Math.min(1, e.energy + 0.06); // partial recovery between plays
   g.playNo++;
   const sum = summarize(sim, who);
-  const entry = { q: Math.min(4, g.quarter), clock: clockStr(g.clock), off, situation: `${downText(g)} · ${ballSpot(g)}`, text: logText(sum), why: sum.why?.why || '', tone: sum.tone, kind: 'play' };
+  const entry = { q: Math.min(5, g.quarter), clock: clockStr(g.clock), off, situation: `${downText(g)} · ${ballSpot(g)}`, text: logText(sum), why: sum.why?.why || '', tone: sum.tone, kind: 'play' };
   g.log.unshift(entry);
   const notes = [];
-  const note = (text, kind = 'note') => { notes.push(text); g.log.unshift({ q: Math.min(4, g.quarter), clock: clockStr(g.clock), off, text, kind }); };
+  const note = (text, kind = 'note') => { notes.push(text); g.log.unshift({ q: Math.min(5, g.quarter), clock: clockStr(g.clock), off, text, kind }); };
   const add = (pts, team) => { if (team === g.home) g.homeScore += pts; else g.awayScore += pts; };
-  const flip = ballOn => { g.possession = g.possession === 'home' ? 'away' : 'home'; g.down = 1; g.ballOn = Math.max(1, Math.min(99, ballOn)); g.distance = Math.min(10, 100 - g.ballOn); g.drives++; };
-  const score = (team, text) => g.scoring.push({ q: Math.min(4, g.quarter), clock: clockStr(g.clock), team, text });
-  if (r.touchdown === 'off') { add(7, off); note(`TOUCHDOWN ${off}! (PAT automático)`, 'score'); score(off, `TD · ${sum.title} ${sum.lines[0] || ''}`); flip(25); }
-  else if (r.touchdown === 'def') { add(7, def); note(`TOUCHDOWN DEFENSIVO ${def}!`, 'score'); score(def, 'TD defensivo'); g.down = 1; g.ballOn = 25; g.distance = 10; }
-  else if (r.safety) { add(2, def); note(`SAFETY! +2 ${def}`, 'score'); score(def, 'Safety'); flip(35); }
+  const flip = ballOn => { endPossession(g, off); g.possession = g.possession === 'home' ? 'away' : 'home'; g.down = 1; g.ballOn = Math.max(1, Math.min(99, ballOn)); g.distance = Math.min(10, 100 - g.ballOn); g.drives++; };
+  const score = (team, text, pts) => g.scoring.push({ q: Math.min(5, g.quarter), clock: clockStr(g.clock), team, text, pts });
+  if (r.touchdown === 'off') {
+    const xp = resolveExtraPoint(g, st.K); add(6 + (xp ? 1 : 0), off); kickStat(g, off, 'xp', xp);
+    note(`TOUCHDOWN ${off}! ${xp ? 'PAT bom' : 'PAT ERROU'}`, 'score'); score(off, `TD · ${sum.title} ${sum.lines[0] || ''}${xp ? '' : ' (PAT errou)'}`, 6 + (xp ? 1 : 0)); flip(25);
+  }
+  else if (r.touchdown === 'def') {
+    const xp = resolveExtraPoint(g, stDef.K); add(6 + (xp ? 1 : 0), def); kickStat(g, def, 'xp', xp); endPossession(g, off); endPossession(g, def);
+    note(`TOUCHDOWN DEFENSIVO ${def}! ${xp ? 'PAT bom' : 'PAT ERROU'}`, 'score'); score(def, 'TD defensivo', 6 + (xp ? 1 : 0)); g.down = 1; g.ballOn = 25; g.distance = 10;
+  }
+  else if (r.safety) { add(2, def); endPossession(g, def); note(`SAFETY! +2 ${def}`, 'score'); score(def, 'Safety', 2); flip(35); }
   else if (r.penalty?.accepted) {
     const P = r.penalty, offFoul = P.side === 'off', defTeam = def;
     note(`FLAG: ${FOUL_LABEL[P.foul] || P.foul} — ${P.yards} jd contra ${offFoul ? off : defTeam}${P.preSnap ? '' : ' (jogada anulada)'}`, 'flag');
@@ -187,36 +194,98 @@ export function applyPlay(g, sim, who) {
       if (g.down > 4) { note(`Turnover on downs — posse ${def}`, 'turnover'); flip(100 - g.ballOn); }
     }
   }
-  // Game clock: play time, plus runoff when the clock keeps running (scaled with quarter length).
-  const runoff = 25 * (g.qLen / 900);
-  g.clock -= r.duration + (r.clockStops ? 0 : runoff);
-  if (g.clock <= 0) {
-    if (g.quarter >= 4) { g.clock = 0; g.over = true; note(`FINAL: ${g.away} ${g.awayScore} x ${g.homeScore} ${g.home}`, 'final'); }
-    else {
-      g.quarter++; g.clock = g.qLen; note(`Início do ${g.quarter}º quarto`, 'period');
-      if (g.quarter === 3) { g.possession = 'away'; g.down = 1; g.distance = 10; g.ballOn = 25; }
-    }
-  }
+  const runoff = 25 * (g.qLen / 900);   // game clock: play time, plus runoff when the clock keeps running
+  advanceClock(g, r.duration + (r.clockStops ? 0 : runoff), note);
   g.lastEvents = r.events;
+  return { sum, notes };
+}
+
+
+// ---------- possession / overtime / clock (shared by plays and kicks) ----------
+// Overtime: NFL 2025 rules — 10-minute regular-season period (15 in playoffs); both teams get a possession,
+// then sudden death. Regular season can end tied; postseason (g.postseason) keeps playing periods.
+function endPossession(g, team) { if (g.ot) g.ot.had[team] = true; checkOtEnd(g); }
+function checkOtEnd(g) {
+  if (!g.ot || g.over) return;
+  if (g.ot.had[g.home] && g.ot.had[g.away] && g.homeScore !== g.awayScore) finish(g);
+}
+function finish(g) { g.clock = Math.max(0, g.clock); g.over = true; g.log.unshift({ q: Math.min(5, g.quarter), clock: clockStr(g.clock), off: offAbbr(g), text: `FINAL${g.quarter >= 5 ? ' (OT)' : ''}: ${g.away} ${g.awayScore} x ${g.homeScore} ${g.home}`, kind: 'final' }); }
+function advanceClock(g, secs, note) {
+  if (g.over) return;
+  g.clock -= secs;
+  if (g.clock > 0) return;
+  if (g.quarter < 4) {
+    g.quarter++; g.clock = g.qLen; note(`Início do ${g.quarter}º quarto`, 'period');
+    if (g.quarter === 3) { g.possession = 'away'; g.down = 1; g.distance = 10; g.ballOn = 25; }
+    return;
+  }
+  if (g.homeScore !== g.awayScore || (g.quarter >= 5 && !g.postseason)) { finish(g); return; }
+  // tied after regulation (or after an OT period in the playoffs): new overtime period, coin toss (seeded)
+  g.quarter++; g.clock = Math.round(g.qLen * (g.postseason ? 1 : 2 / 3));
+  if (!g.ot) {
+    const rcv = createRng(hashSeed(`${g.seed}-ot-toss`)).chance(0.5) ? 'home' : 'away';
+    g.ot = { had: {} }; g.possession = rcv; g.down = 1; g.distance = 10; g.ballOn = 30;
+  }
+  note(`PRORROGAÇÃO${g.quarter > 5 ? ` ${g.quarter - 4}` : ''} — posse ${offAbbr(g)}`, 'period');
+}
+function kickStat(g, team, kind, made, extra = 0) {
+  const k = ((g.box.kick ||= {})[team] ||= { fgm: 0, fga: 0, xpm: 0, xpa: 0, punts: 0, puntYds: 0, long: 0 });
+  if (kind === 'fg') { k.fga++; if (made) { k.fgm++; k.long = Math.max(k.long, extra); } }
+  if (kind === 'xp') { k.xpa++; if (made) k.xpm++; }
+  if (kind === 'punt') { k.punts++; k.puntYds += extra; }
+}
+
+// CPU 4th down: returns 'PUNT' | 'FG' or null (go for it).
+export function cpuSpecialCall(g, ls) {
+  if (g.down !== 4) return null;
+  const c = fourthDownChoice(g, ls?.st?.K);
+  return c === 'GO' ? null : c;
+}
+// Resolve a punt or field goal attempt (instant, seeded). Returns { sum, notes } like applyPlay.
+export function applySpecial(g, kind, ls) {
+  const off = offAbbr(g), def = defAbbr(g), st = ls?.st || {};
+  g.playNo++; g.stPlays = (g.stPlays || 0) + 1;   // kicks are not scrimmage plays (box score 'plays' excludes them)
+  const notes = [];
+  const note = (text, k = 'note') => { notes.push(text); g.log.unshift({ q: Math.min(5, g.quarter), clock: clockStr(g.clock), off, text, kind: k }); };
+  const situation = `${downText(g)} · ${ballSpot(g)}`;
+  const flipTo = ballOn => { endPossession(g, off); g.possession = g.possession === 'home' ? 'away' : 'home'; g.down = 1; g.ballOn = ballOn; g.distance = Math.min(10, 100 - ballOn); g.drives++; };
+  let sum;
+  if (kind === 'FG') {
+    const k = resolveFieldGoal(g, st.K); kickStat(g, off, 'fg', k.made, k.dist);
+    sum = { title: 'FIELD GOAL', outcome: 'FIELD_GOAL', yards: 0, lines: [k.text], tone: k.made ? 'good' : 'bad', badge: k.made ? '+3' : 'NO GOOD', concept: 'Field goal', why: null };
+    g.log.unshift({ q: Math.min(5, g.quarter), clock: clockStr(g.clock), off, situation, text: k.text, tone: sum.tone, kind: 'play' });
+    if (k.made) { if (off === g.home) g.homeScore += 3; else g.awayScore += 3; g.scoring.push({ q: Math.min(5, g.quarter), clock: clockStr(g.clock), team: off, text: `FG ${k.dist} jd`, pts: 3 }); note(`FIELD GOAL ${off}! ${k.dist} jd`, 'score'); }
+    else note(`Field goal de ${k.dist} jd errou — posse ${def}`, 'turnover');
+    flipTo(k.newBallOn);
+  } else {
+    const k = resolvePunt(g, st.P); kickStat(g, off, 'punt', true, k.gross);
+    sum = { title: 'PUNT', outcome: 'PUNT', yards: 0, lines: [k.text], tone: 'neutral', badge: `${k.gross} jd`, concept: 'Punt', why: null };
+    g.log.unshift({ q: Math.min(5, g.quarter), clock: clockStr(g.clock), off, situation, text: k.text, tone: 'neutral', kind: 'play' });
+    flipTo(k.newBallOn);
+  }
+  advanceClock(g, kind === 'FG' ? 5 : 8, note);
+  g.lastEvents = [];
   return { sum, notes };
 }
 
 // Headless full game with the real engine (every snap is an NFLPlay run to the whistle). Yields between chunks
 // so the UI can stay responsive. Used by career "Sim game" and Spectator "Sim to end".
-export async function simulateGame({ roster, home, away, seed, tuning, quarterMin = 15, controls = {}, onProgress }) {
-  const g = newGameState({ home, away, seed, quarterMin });
+export async function simulateGame({ roster, home, away, seed, tuning, quarterMin = 15, postseason = false, controls = {}, onProgress }) {
+  const g = newGameState({ home, away, seed, quarterMin }); g.postseason = postseason;   // playoffs: OT periods until someone scores
   return simulateRest(g, makeLineupCache(() => roster), { tuning, controls, onProgress });
 }
 
 // Continue an existing game to the final whistle with CPU calls on both sides.
 export async function simulateRest(g, cache, { tuning, controls = {}, onProgress } = {}) {
   let n = 0;
-  while (!g.over && n < 400) {
+  while (!g.over && n < 900) {
     const ls = cache.get(offAbbr(g), defAbbr(g));
+    const sp = cpuSpecialCall(g, ls);
+    if (sp) { applySpecial(g, sp, ls); n++; continue; }
     const call = { ...cpuOffenseCall(g), defCall: cpuDefenseCall(g) };
     const sim = snap(g, ls, call, tuning);
     while (step(sim));
-    applyPlay(g, sim, ls.who);
+    applyPlay(g, sim, ls.who, ls.st, ls.stDef);
     if (++n % 12 === 0) { onProgress?.(g); await new Promise(res => setTimeout(res, 0)); }
     if (controls.cancel) break;
   }

@@ -69,11 +69,11 @@ export const NFL_SPEC = {
     return { teams, players, note: `Elencos: ${src} (${players.length} atletas com idade real). Contratos estimados (sem dados reais de salário).` };
   },
   async ensureRuntime() { if (rows.size) return; const { rows: rs } = await loadRows(); for (const r of rs) rows.set(`nfl-${r.gsis_id || r.full_name.replace(/\W/g, '')}`, r); },
-  async simulateGame(c, h, a, seed) {
+  async simulateGame(c, h, a, seed, opts = {}) {
     await this.ensureRuntime();
     const list = Object.values(c.players).filter(p => (p.t === h || p.t === a) && p.st === 'ACT' && !p.inj);
     const roster = list.map(p => rowFor(p)), byId = new Map(list.map(p => [String(rowFor(p).gsis_id), p]));
-    const g = await simulateGame({ roster, home: h, away: a, seed, quarterMin: c.settings.nflQuarter || 15, coach: { home: engineConfig(this, c, h), away: engineConfig(this, c, a) } });
+    const g = await simulateGame({ roster, home: h, away: a, seed, quarterMin: c.settings.nflQuarter || 15, postseason: !!opts.postseason, coach: { home: engineConfig(this, c, h), away: engineConfig(this, c, a) } });
     const lines = [];
     for (const bp of Object.values(g.box?.players || {})) {
       const cp = byId.get(String(bp.id)); if (!cp) continue;
@@ -82,7 +82,7 @@ export const NFL_SPEC = {
       if (bp.pass?.att) { l.passYds = bp.pass.yds || 0; l.passTd = bp.pass.td || 0; l.int = bp.pass.int || 0; }
       lines.push([cp.id, l]);
     }
-    return { hs: g.homeScore, as: g.awayScore, ot: false, lines, engine: true };
+    return { hs: g.homeScore, as: g.awayScore, ot: g.quarter >= 5, lines, engine: true };
   },
   statLine(p, rng, { teamScore }) {
     if (p.role !== 'S') return {};
