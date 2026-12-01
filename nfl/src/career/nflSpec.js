@@ -30,7 +30,7 @@ export const NFL_SPEC = {
   injuries: { perPlayerGame: 0.011, irGames: 4, table: [['Isquiotibial', 1, 4], ['Tornozelo', 1, 4], ['Ombro', 2, 6], ['Joelho (LCM)', 3, 8], ['Concussão', 1, 3], ['Costas', 1, 5], ['LCA', 14, 17]] },
   salary: { min: 0.84, max: 45, floorOvr: 60, curve: 2.0 }, positionPremium: { QB: 1.7, DL: 1.15, WR: 1.1, OL: 1.0, DB: 0.95, TE: 0.8, LB: 0.8, RB: 0.65, K: 0.3, P: 0.25, LS: 0.2 },
   cap: { limit: 279.2, kind: 'hard', label: 'Salary cap (referência 2025)' },
-  roster: { max: 53, min: 46 }, minorsLabel: 'para o practice squad', trade: { surplusWeight: 0.9 }, waivers: true,
+  roster: { max: 53, min: 46, minors: 17 }, minorsLabel: 'para o practice squad', trade: { surplusWeight: 0.9 }, waivers: true,
   draft: { rounds: 7, positions: ['QB', 'RB', 'WR', 'WR', 'TE', 'T', 'G', 'C', 'DE', 'DT', 'OLB', 'ILB', 'CB', 'CB', 'S', 'K'], potMean: 70, potSd: 8, gapMean: 12, gapSd: 5, ageMin: 21, ageMax: 23, undraftedKeep: 72,
     rookieContract: s => ({ sal: Math.max(0.84, +(11 - s.overall * 0.045).toFixed(2)), yrs: s.round === 1 ? 5 : 4, kind: 'ROOKIE' }), initialStatus: p => (p.ovr >= 58 ? 'ACT' : 'MIN') },
   tactics: [

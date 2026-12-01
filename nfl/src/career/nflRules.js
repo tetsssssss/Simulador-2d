@@ -182,9 +182,14 @@ export const NFL_V3 = {
   enforceTeam(spec, c, abbr, { cutToFA }) {
     const all = Object.values(c.players);
     const lst = () => all.filter(p => p.t === abbr);
+    // Get under the cap AND keep room for the minimum deals needed to reach the active minimum (cutting only to
+    // exactly the cap left clubs at 37 players with no room to sign anyone — QA long-career run). When room is
+    // needed, only contracts ≥ 2× the minimum are cut (cutting a minimum deal frees nothing and opens a hole).
     let guard = 0;
-    while (payroll(all, abbr) > spec.cap.limit && guard++ < 60) {
-      const cand = lst().filter(p => p.c && p.st !== 'PROSPECT').sort((a, b) => ((a.ovr - 55) / Math.max(0.5, a.c.sal)) - ((b.ovr - 55) / Math.max(0.5, b.c.sal)))[0];
+    const need = () => Math.max(0, spec.roster.min - lst().filter(p => p.st === 'ACT' || p.st === 'MIN').length);
+    while (payroll(all, abbr) > spec.cap.limit - need() * spec.salary.min && guard++ < 60) {
+      const pool = lst().filter(p => p.c && p.st !== 'PROSPECT' && !p.mine), big = pool.filter(p => p.c.sal >= 2 * spec.salary.min);
+      const cand = (need() > 0 && big.length ? big : pool).sort((a, b) => ((a.ovr - 55) / Math.max(0.5, a.c.sal)) - ((b.ovr - 55) / Math.max(0.5, b.c.sal)))[0];
       if (!cand) break; cutToFA(cand);
     }
     const act = lst().filter(p => p.st === 'ACT').sort((a, b) => b.ovr - a.ovr);

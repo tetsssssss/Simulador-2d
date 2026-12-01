@@ -37,7 +37,7 @@ export const NHL_SPEC = {
   injuries: { perPlayerGame: 0.0055, irGames: 7, table: [['Lower-body', 1, 6], ['Upper-body', 1, 8], ['Concussão', 3, 15], ['Joelho', 8, 30], ['Ombro', 5, 25], ['Mão', 4, 12]] },
   salary: { min: 0.78, max: 16, floorOvr: 58, curve: 1.7 }, positionPremium: { G: 0.85, D: 0.95 },
   cap: { limit: 95.5, kind: 'hard', label: 'Salary cap (referência 2025-26)' },
-  roster: { max: 23, min: 20 }, minorsLabel: 'para a AHL', trade: { surplusWeight: 1.2 }, waivers: true,
+  roster: { max: 23, min: 20, minors: 27 }, minorsLabel: 'para a AHL', trade: { surplusWeight: 1.2 }, waivers: true,
   draft: { rounds: 7, positions: ['C', 'C', 'LW', 'RW', 'D', 'D', 'G'], potMean: 66, potSd: 8, gapMean: 15, gapSd: 5, ageMin: 18, ageMax: 19, undraftedKeep: 70,
     rookieContract: s => ({ sal: s.round === 1 ? 0.95 : 0.85, yrs: 3, kind: 'ELC' }), initialStatus: p => { if (p.ovr >= 64) return 'ACT'; p.lvl = p.age <= 19 ? (p.id.length % 3 === 0 ? 'EUROPE' : 'JUNIOR') : 'AHL'; return 'MIN'; } },
   tactics: [

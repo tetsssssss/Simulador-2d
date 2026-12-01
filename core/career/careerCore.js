@@ -87,7 +87,7 @@ function teamModes(spec, c) {
 
 export function newSeason(spec, c, { first = false } = {}) {
   attachSpec(c, spec);
-  if (!first) { c.season++; c.seasonEnd = c.season + (spec.calendar.crossesYear ? 1 : 0); }
+  if (!first) { c.season++; c.seasonEnd = c.season + (spec.calendar.crossesYear ? 1 : 0); compactHistory(c); }
   c.phase = 'PRESEASON'; c.slate = 0; c.off = null; c.playoffs = null;
   c.standings = emptyStandings(c.teams);
   const sch = buildSchedule(c.teams, { games: spec.calendar.games, seriesLength: spec.calendar.seriesLength || 1, seed: `${c.seed}-${c.season}` });
@@ -104,6 +104,19 @@ export function newSeason(spec, c, { first = false } = {}) {
 }
 
 // ---------- goals / board ----------
+// Save size: league-wide transactions were kept forever (~84 KB per NFL season; MLB saves passed 2.7 MB in 10 seasons,
+// heading for the ~5 MB browser quota). Keep every transaction of the user's club / own player, and the last 3 seasons
+// of the rest. The news cursor (x.newsCur.tx, an index into this list) is shifted by the number removed before it.
+export function compactHistory(c, keepSeasons = 3) {
+  const tx = c.history?.transactions; if (!tx?.length) return 0;
+  const me = c.me?.id, cut = c.season - keepSeasons, cur = c.x?.newsCur;
+  const keep = t => t.s >= cut || (t.teams || []).includes(c.userTeam) || (me && (t.players || []).includes(me));
+  let removedBefore = 0; const out = [];
+  tx.forEach((t, i) => { if (keep(t)) out.push(t); else if (cur && i < cur.tx) removedBefore++; });
+  const removed = tx.length - out.length;
+  if (removed) { c.history.transactions = out; if (cur) cur.tx = Math.max(0, cur.tx - removedBefore); }
+  return removed;
+}
 export function setGoals(spec, c) {
   c.goals = [];
   if (c.role === 'PLAYER') {
@@ -334,6 +347,13 @@ function offseasonStage(spec, c) {
       H.afterProgress(spec, c, p, d, rng);
       if (p.t === mine && Math.abs(d) >= 3) logs.push(`${p.n} ${d > 0 ? '+' : ''}${d} (${p.ovr})`);
       if (!p.mine && p.st !== 'PROSPECT' && retires(spec, p, rng)) { p.st = 'RET'; p.t = 'RET'; if (p.ovr >= spec.starOvr) news(c, `${p.n} anuncia a aposentadoria aos ${p.age} anos.`, 'info'); }
+      // A free agent nobody signed for a whole season leaves the league (retires / goes abroad); weaker ones sooner,
+      // everyone after two unsigned seasons. Without this the FA pool only grows (QA long-career run: 46 → 926 in 2 NFL seasons).
+      else if (!p.mine && p.t === 'FA') {
+        p.faY = (p.faY || 0) + 1;
+        const pr = p.faY >= 2 ? 1 : clamp(0.35 + (spec.starOvr - 8 - p.ovr) * 0.03, 0.15, 0.9);
+        if (rng.next() < pr) { p.st = 'RET'; p.t = 'RET'; }
+      } else if (p.faY) p.faY = 0;
     }
     for (const p of Object.values(c.players)) if (p.st === 'RET' && !p.mine) delete c.players[p.id];
     if (logs.length) news(c, `Evolução no elenco: ${logs.slice(0, 8).join(', ')}.`, 'team');
@@ -365,6 +385,20 @@ function offseasonStage(spec, c) {
   if (c.off === 'CAMP') {
     for (const t of c.teams) spec.assignRoles(teamPlayers(c, t.abbr), c, t.abbr);
     spec.cutDown?.(c, rng);
+    // Minor-league / reserve cap per club (spec.roster.minors): AI clubs release the lowest-value surplus to free
+    // agency (where unsigned players eventually leave). The user's club is warned, never cut automatically.
+    const cap = spec.roster?.minors;
+    if (cap) for (const t of c.teams) {
+      const mins = Object.values(c.players).filter(p => p.t === t.abbr && p.st === 'MIN' && !p.mine);
+      if (mins.length <= cap) continue;
+      if (t.abbr === c.userTeam && c.role !== 'PLAYER') { news(c, `${t.abbr} tem ${mins.length} atletas fora do elenco ativo (limite ${cap}). Libere alguns antes da temporada.`, 'team'); continue; }
+      // keep the 3 best of every position group first (injury depth: e.g. MLB must carry 2 catchers), then by value
+      mins.sort((a, b) => (b.pot || b.ovr) - (a.pot || a.ovr) || b.ovr - a.ovr || a.age - b.age);
+      const kept = new Set(), per = {};
+      for (const p of mins) { const g = spec.posGroup ? spec.posGroup(p.pos) : p.pos; if ((per[g] || 0) < 3) { per[g] = (per[g] || 0) + 1; kept.add(p); } }
+      for (const p of mins) { if (kept.size >= cap) break; kept.add(p); }
+      for (const p of mins) if (!kept.has(p)) toFreeAgency(c, p);
+    }
   }
   H.onOffseasonStage(spec, c);
 }

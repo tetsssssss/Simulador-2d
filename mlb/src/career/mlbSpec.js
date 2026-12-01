@@ -32,7 +32,7 @@ export const MLB_SPEC = {
   injuries: { perPlayerGame: 0.0016, irGames: 10, table: [['Isquiotibial (IL-10)', 10, 25], ['Oblíquo', 15, 35], ['Cotovelo (UCL)', 60, 150], ['Ombro', 20, 60], ['Mão/Pulso', 10, 30], ['Costas', 10, 20]] },
   salary: { min: 0.76, max: 42, floorOvr: 62, curve: 2.2 }, positionPremium: { SP: 1.1, RP: 0.45, C: 0.85, DH: 0.9 },
   cap: { limit: 244, kind: 'tax', label: 'CBT / imposto de luxo (referência 2026)' },
-  roster: { max: 26, min: 26, forty: 40 }, minorsLabel: 'para as ligas menores', trade: { surplusWeight: 0.8 }, waivers: true,
+  roster: { max: 26, min: 26, forty: 40, minors: 30 }, minorsLabel: 'para as ligas menores', trade: { surplusWeight: 0.8 }, waivers: true,
   draft: { rounds: 10, positions: ['SP', 'SP', 'RP', 'C', 'SS', '2B', '3B', '1B', 'CF', 'LF', 'RF'], potMean: 64, potSd: 9, gapMean: 18, gapSd: 6, ageMin: 18, ageMax: 22, undraftedKeep: 72,
     rookieContract: s => ({ sal: 0.76, yrs: 6, kind: 'PRE_ARB', bonus: +(Math.max(0.2, 9 - s.overall * 0.12)).toFixed(2) }),
     initialStatus: (p) => { p.lvl = p.ovr >= 60 ? 'AA' : p.ovr >= 50 ? 'A' : 'R'; p.opt = 3; p.on40 = false; return 'MIN'; } },
