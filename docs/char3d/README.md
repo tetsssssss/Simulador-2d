@@ -34,6 +34,13 @@ Todas as 9 702 chaves de escala das animações valem 1 (medido) — base da var
   dados reais × estimados; persistência e envelhecimento; limites de proporção; equipamento rígido e cabeça sem deformação.
 - Navegador: `nfl3d` 7/7, `nhl3d` 5/5, `mlb3d` 6/6 sem erros de JS; Lab sem erros. Capturas em `evidence/`.
 
+## Atualização (rodada seguinte)
+- **LOD (`core/char3d/lod.js`)**: orçamentos do pedido (LOD 0–3) e política por distância (`lodFor`). Medido contra os assets:
+  LOD 1 ← malha Meshy riggada (12 080 tris, dentro de 10–20k); LOD 2 ← `football_hd` (7 588, dentro de 3–8k);
+  LOD 3 ← `football` low-poly (712, dentro de 0,5–2k). **LOD 0 não tem asset** (nenhum asset chega a 25k): usa o do LOD 1.
+  Os limiares de distância (6 m e 30 m) são hipótese, não medidos. Testes: `tests/char3d_lod.test.mjs` (4).
+  Não está ligado aos renderizadores: a troca por distância precisa ser medida em GPU real antes.
+
 ## Não feito / bloqueios (honesto)
 - Modelos Triplo 3D: ausentes. MLB sem escultura de referência.
 - Rostos, cabelo, barba e equipamentos opcionais existem **como dados**; os modelos atuais não têm geometria/textura de rosto nem peças
