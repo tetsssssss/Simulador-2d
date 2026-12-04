@@ -2,7 +2,7 @@
 //   render(state, alpha, opts)  opts: { camera: BROADCAST|BATTER|PITCHER|INFIELD|BALL|TACTICAL|FULL, selected }     pick(px,py) -> entity | null
 import { createProps } from '../../../core/render3d/props.js';
 import { athleteIdentity } from '../../../core/char3d/factory.js';
-import { createAthleteFactory, worldFromSim } from '../../../core/render3d/athletes.js';
+import { createAthleteFactory, worldFromSim, updateLods } from '../../../core/render3d/athletes.js';
 import { createDiamond, diamondCamera, FT } from '../../../core/render3d/diamondScene.js';
 import { replayStart, replayDue } from '../../../core/render3d/replayEvents.js';
 import { followStep } from '../../../core/render3d/nflField.js';
@@ -96,6 +96,7 @@ export function createMlbRenderer3d(stage, { canvas3d, base = '/' } = {}) {
     const r = diamondCamera(opts.camera || 'BROADCAST', bp && state.phase === 'PLAY' ? { ...bp, hidden: false } : null);
     if (!cam) cam = { pos: r.pos.slice(), look: r.look.slice() }; else { cam.pos = followStep(cam.pos, r.pos, dt, 0.5); cam.look = followStep(cam.look, r.look, dt, 0.35); }
     stage.camera.setPosition(...cam.pos); stage.camera.lookAt(...cam.look);
+    updateLods(stage, pool);
   }
   const tmp = new pc.Vec3(), scr = new pc.Vec3();
   const project = (a, h = 1.1) => { const q = a.entity.getPosition(); tmp.set(q.x, q.y + h, q.z); stage.camera.camera.worldToScreen(tmp, scr); return scr.z > 0 ? { x: scr.x, y: scr.y } : null; };

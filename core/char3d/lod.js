@@ -9,13 +9,19 @@ export const LOD_NAME = Object.freeze({ 0: 'apresentação / menu / replay próx
 export const LOD_ASSET = Object.freeze({ 0: 'football_meshy', 1: 'football_meshy', 2: 'football_hd', 3: 'football' });
 
 // Distance from the camera (metres) → LOD. Presentation mode forces LOD 0 (menus, close replays).
-export function lodFor(distanceM, { presentation = false } = {}) {
+// `prev` (the athlete's current LOD) adds hysteresis of H metres around the thresholds, so an athlete standing on a
+// boundary does not flip every frame (each flip rebuilds the entity).
+export const LOD_THRESH = Object.freeze({ near: 12, far: 70 }), LOD_HYST = 1;   // set from the camera geometry (nfl/src/ui/render3dLogic.js cameraRig), not from GPU timing
+function rawLod(d) { return d < LOD_THRESH.near ? 1 : d < LOD_THRESH.far ? 2 : 3; }
+export function lodFor(distanceM, { presentation = false, prev = null } = {}) {
   if (presentation) return 0;
   const d = Number(distanceM);
   if (!Number.isFinite(d) || d < 0) throw new RangeError('distance must be a non-negative number');
-  if (d < 6) return 1;
-  if (d < 30) return 2;
-  return 3;
+  const raw = rawLod(d);
+  if (prev === 1 && d < LOD_THRESH.near + LOD_HYST) return 1;
+  if (prev === 2 && d >= LOD_THRESH.near - LOD_HYST && d < LOD_THRESH.far + LOD_HYST) return 2;
+  if (prev === 3 && d >= LOD_THRESH.far - LOD_HYST) return 3;
+  return raw;
 }
 
 // Does a measured triangle count respect the budget of the LOD it is assigned to?

@@ -35,11 +35,16 @@ Todas as 9 702 chaves de escala das animações valem 1 (medido) — base da var
 - Navegador: `nfl3d` 7/7, `nhl3d` 5/5, `mlb3d` 6/6 sem erros de JS; Lab sem erros. Capturas em `evidence/`.
 
 ## Atualização (rodada seguinte)
-- **LOD (`core/char3d/lod.js`)**: orçamentos do pedido (LOD 0–3) e política por distância (`lodFor`). Medido contra os assets:
-  LOD 1 ← malha Meshy riggada (12 080 tris, dentro de 10–20k); LOD 2 ← `football_hd` (7 588, dentro de 3–8k);
-  LOD 3 ← `football` low-poly (712, dentro de 0,5–2k). **LOD 0 não tem asset** (nenhum asset chega a 25k): usa o do LOD 1.
-  Os limiares de distância (6 m e 30 m) são hipótese, não medidos. Testes: `tests/char3d_lod.test.mjs` (4).
-  Não está ligado aos renderizadores: a troca por distância precisa ser medida em GPU real antes.
+- **LOD (`core/char3d/lod.js`, ligado nos 3 renderizadores)**: orçamentos do pedido (LOD 0–3) e `lodFor(distância, {prev})`.
+  Limiares: **12 m** (LOD 1 abaixo) e **70 m** (LOD 3 acima), com histerese de 1 m. Não são medidos em GPU: foram
+  escolhidos pela geometria da câmera de transmissão (`cameraRig`, 17 m de altura e 30 m do centro): na área da jogada
+  (±15 jd da bola) 78% dos pontos ficam em LOD 2 (HD) e o resto é a linha lateral oposta (LOD 3). Teste em
+  `tests/char3d_lod.test.mjs`. Com limiares de 6/30 m a maioria cairia em LOD 3; por isso o ajuste.
+- **Troca**: `athlete.setLod(n)` reconstrói a entidade (LOD 0–2 = HD, 3 = low-poly) e restaura pose, cor de time,
+  identidade, corpo e clipe. Só acontece quando o LOD muda. LOD 0 e 1 usam o mesmo asset (HD), então não há troca entre eles.
+  Lab: `window.__labApi.forceLod(3)` mostra a troca (captura `evidence/lod3_switch.png`).
+- Assets: LOD 1–2 = HD (7 588 tris no futebol; a riggada Meshy de 12 080 não é usada no padrão), LOD 3 = low-poly (712).
+- LOD 0 continua sem asset de 25k+ tris.
 
 ## Não feito / bloqueios (honesto)
 - Modelos Triplo 3D: ausentes. MLB sem escultura de referência.

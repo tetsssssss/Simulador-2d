@@ -128,6 +128,6 @@ $('cmp').onclick = () => { showCmp = !showCmp; $('cmp').classList.toggle('on', s
 $('hdBtn').onclick = () => { hd = !hd; $('hdBtn').classList.toggle('on', hd); spawnAll(); };
 $('ref').onclick = toggleRef;
 $('meshyBtn').onclick = () => { meshy = !meshy; $('meshyBtn').classList.toggle('on', meshy); spawnAll(); };
-window.__labApi = { setYaw: v => { rotate = false; yaw = v; }, setDist: v => { dist = v; }, select: async (sport, pos, idx = 0) => { $('sport').value = sport; await setSport(); $('pos').value = pos; setPos(); const o = $('player').options[idx]; if (o) { $('player').value = o.value; pickPlayer(); } }, toggleRef, setMeshy: v => { meshy = v; return spawnAll(); }, setAge: v => { $('age').value = v; return spawnAll(); }, setClip: c => { $('clip').value = c; playClip(); } };
+window.__labApi = { forceLod: async l => { if (!B) return false; const r = await B.setLod(l); tris = countTris(B.entity); return r; }, lod: () => (B ? B.lod : null), setYaw: v => { rotate = false; yaw = v; }, setDist: v => { dist = v; }, select: async (sport, pos, idx = 0) => { $('sport').value = sport; await setSport(); $('pos').value = pos; setPos(); const o = $('player').options[idx]; if (o) { $('player').value = o.value; pickPlayer(); } }, toggleRef, setMeshy: v => { meshy = v; return spawnAll(); }, setAge: v => { $('age').value = v; return spawnAll(); }, setClip: c => { $('clip').value = c; playClip(); } };
 await setSport();
 </script></body></html>

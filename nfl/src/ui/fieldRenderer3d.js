@@ -2,7 +2,7 @@
 // Nothing here changes the simulation. Decisions are in render3dLogic.js (pure, tested); animation events reuse animationMap.js; fouls / signals reuse penalties.js.
 //   render(sim, alpha, opts)  opts: { teams:{off,def,home,away}, camera (preset|null), huddle (0..1|null), selected (id) }
 import { athleteIdentity } from '../../../core/char3d/factory.js';
-import { createAthleteFactory, worldFromSim } from '../../../core/render3d/athletes.js';
+import { createAthleteFactory, worldFromSim, updateLods } from '../../../core/render3d/athletes.js';
 import { createWeather, weatherPref } from '../../../core/render/weather.js';
 import { createStadium } from '../../../core/render3d/stadium.js';
 import { applyLook, LOOK_NAMES, LOOK_MODES, lookByQuarter } from '../../../core/render3d/look.js';
@@ -127,6 +127,7 @@ export async function createNflRenderer3d(stage, { canvas3d, base = '/' } = {}) 
     const r = cameraRig(opts.camera || 'BROADCAST', { ballX: bp ? bp.x : sim.losX, qb: sim.qb ? { x: sim.qb.pos.x, y: sim.qb.pos.y } : null, losX: sim.losX });
     if (!cam) cam = { pos: r.pos.slice(), look: r.look.slice() }; else { cam.pos = followStep(cam.pos, r.pos, dt, 0.35); cam.look = followStep(cam.look, r.look, dt, 0.25); }
     stage.camera.setPosition(...cam.pos); stage.camera.lookAt(...cam.look);
+    updateLods(stage, pool);   // LOD by distance to the camera (core/char3d/lod.js), hysteresis, rebuilds only when it changes
     updateOverlays(sim, opts, carrier);
   }
 

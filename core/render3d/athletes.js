@@ -3,6 +3,7 @@
 // Pure helpers (zoneColors, buildClipIndex, modelUrl, worldFromSim) are unit-tested without WebGL.
 import { parseColor, pantsColorFor } from '../render/spriteSheet.js';
 import { DECAL_SPECS, drawBack, drawFront, drawFace } from './decals.js';
+import { lodFor } from '../char3d/lod.js';
 
 // kit -> glTF. "hd" = skinned Meshy models (football, hockey skaters), "lo" = the low-poly athletes (also the fallback / far LOD).
 export const MODELS = Object.freeze({
@@ -54,6 +55,17 @@ export function boneScales(body) {
   };
 }
 
+// Per-frame LOD update for a pool of athletes (distance to the camera, world metres). Disabled athletes are skipped.
+export function updateLods(stage, athletes, { presentation = false } = {}) {
+  const c = stage.camera.getPosition();
+  for (const a of athletes) {
+    if (!a?.entity?.enabled || !a.setLod) continue;
+    const p = a.entity.getPosition(), d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z);
+    const want = lodFor(d, { presentation, prev: a.lod });
+    if (want !== a.lod) a.setLod(want);
+  }
+}
+
 export function createAthleteFactory(stage, { base = '/' } = {}) {
   const { pc, app } = stage; const containers = new Map(), teamMats = new Map(), clones = [];
   const shaped = new Set();   // athletes with a body look: their bone scales are re-applied every frame after the animation
@@ -78,15 +90,23 @@ export function createAthleteFactory(stage, { base = '/' } = {}) {
     return m;
   };
   async function spawn(kit, { hd = true, color, color2, parent = stage.root, name = kit } = {}) {
-    let model; try { model = await load(kit, hd); } catch (e) { if (!hd || !MODELS[kit].hd) throw e; model = await load(kit, false); }   // HD failed -> low-poly
-    const entity = model.asset.resource.instantiateRenderEntity({ castShadows: true, receiveShadows: true }); entity.name = name; parent.addChild(entity);
-    entity.addComponent('anim', { activate: true });
-    const zc = zoneColors(kit, color, color2), cloth = /_hd\.glb/.test(model.url || '');
-    entity.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { const z = mi.material?.name; if (zc[z]) mi.material = tinted(mi.material, z, zc[z], cloth); if (cloth && !mi.material.diffuseVertexColor) { mi.material.diffuseVertexColor = true; mi.material.update(); } }));   // baked ambient occlusion (COLOR_0) multiplies every material
-    const states = new Set(); let current = null, look = null;
+    let model = null, entity = null, cloth = false, hdNow = false, lod = null, busy = null, teamCol = [color, color2], lastIdent = null, lastLook = null;
+    let states = new Set(), current = null, look = null;
     // Identity decals (back number + name, chest number, face plate), created on the first setIdentity() call; the rig has no UVs so they are quads on the bones.
-    let dec = null, decKey = '', jerseyCss = color;
-    const spec = DECAL_SPECS[cloth && DECAL_SPECS[kit + '_hd'] ? kit + '_hd' : kit] || {};   // own-HD goalie has a slimmer chest protector than the low-poly one
+    let dec = null, decKey = '', jerseyCss = color, spec = {};
+    // Builds the render entity from the kit's HD or low-poly glTF. Also used by setLod (a rebuild): team colours, decals, look and clip are re-applied there.
+    const build = async useHd => {
+      let m; try { m = await load(kit, useHd); } catch (e) { if (!useHd || !MODELS[kit].hd) throw e; m = await load(kit, false); }   // HD failed -> low-poly
+      const e = m.asset.resource.instantiateRenderEntity({ castShadows: true, receiveShadows: true }); e.name = name; parent.addChild(e);
+      e.addComponent('anim', { activate: true });
+      const cl = /_hd\.glb/.test(m.url || ''), zc = zoneColors(kit, teamCol[0], teamCol[1]);
+      e.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { const z = mi.material?.name; if (zc[z]) mi.material = tinted(mi.material, z, zc[z], cl); if (cl && !mi.material.diffuseVertexColor) { mi.material.diffuseVertexColor = true; mi.material.update(); } }));   // baked ambient occlusion (COLOR_0) multiplies every material
+      const base = kit.replace('_meshy', '');
+      model = m; entity = e; cloth = cl; hdNow = cl;
+      spec = DECAL_SPECS[cl && DECAL_SPECS[base + '_hd'] ? base + '_hd' : base] || {};   // own-HD goalie has a slimmer chest protector than the low-poly one
+      states = new Set(); current = null; look = null; dec = null; decKey = '';
+    };
+    await build(hd);
     function makeDecal(def, cv, order) {
       const bone = entity.findByName(def.bone); if (!bone) return null;
       const tex = new pc.Texture(stage.app.graphicsDevice, { width: 8, height: 8, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR });
@@ -97,9 +117,28 @@ export function createAthleteFactory(stage, { base = '/' } = {}) {
       return { e, tex, mat, cv, def };
     }
     const upload = d => { d.tex.resize(d.cv.width, d.cv.height); d.tex.setSource(d.cv); d.tex.upload(); };
+    // LOD switch (core/char3d/lod.js): LOD 0-2 use the HD glTF, LOD 3 the low-poly one. A switch rebuilds the entity and restores
+    // placement, enabled state, team colours, identity, body look and the current clip. Returns true when it rebuilt.
+    async function setLod(level) {
+      const useHd = hd && level <= 2 && !!MODELS[kit].hd;
+      if (busy) return busy;
+      if (useHd === hdNow) { lod = level; return false; }
+      const old = entity, oldDec = dec, pose = { pos: old.getLocalPosition().clone(), rot: old.getLocalEulerAngles().clone(), enabled: old.enabled, clip: current };
+      busy = (async () => {
+        await build(useHd);
+        if (oldDec) for (const d of Object.values(oldDec)) if (d) { d.tex.destroy(); d.mat.destroy(); }
+        old.destroy();
+        entity.setLocalPosition(pose.pos); entity.setLocalEulerAngles(pose.rot); entity.enabled = pose.enabled;
+        if (lastLook) api.setLook(lastLook);
+        if (lastIdent) api.setIdentity(lastIdent);
+        if (pose.clip) api.play(pose.clip, { loop: true, blend: 0 });
+        lod = level; return true;
+      })().finally(() => { busy = null; });
+      return busy;
+    }
     const api = {
 
-      entity, kit, clips: model.clips, get clip() { return current; },
+      get entity() { return entity; }, kit, get clips() { return model.clips; }, get clip() { return current; }, get lod() { return lod; }, setLod,
       has: id => model.clips.has(id),
       // play(id, { loop, blend (s), speed }): cross-fades from the current clip; replays a finished one-shot; unknown ids are ignored (returns false).
       play(id, { loop = true, blend = 0.15, speed = 1 } = {}) {
@@ -112,6 +151,7 @@ export function createAthleteFactory(stage, { base = '/' } = {}) {
       setFacing(f) { entity.setEulerAngles(0, yawFromFacing(f), 0); },
       // number / name on the jersey, chest number, face plate. Cheap no-op when nothing changed or when the kit has no decal spec.
       setIdentity({ number = '', name = '', jersey = jerseyCss } = {}) {
+        lastIdent = { number, name, jersey };
         if (!spec.back && !spec.front && !spec.face) return false;
         const key = `${number}|${name}|${jersey}`; if (key === decKey && dec) return true; decKey = key;
         if (!dec) { dec = { back: spec.back && makeDecal(spec.back, document.createElement('canvas')), front: spec.front && makeDecal(spec.front, document.createElement('canvas')), face: spec.face && makeDecal(spec.face, document.createElement('canvas')) }; if (dec.face) { drawFace(dec.face.cv, kit); upload(dec.face); } }
@@ -123,13 +163,14 @@ export function createAthleteFactory(stage, { base = '/' } = {}) {
       setPartVisible(materialName, visible) { let n = 0; entity.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { if (mi.material?.name === materialName) { mi.visible = !!visible; n++; } })); return n; },
       // Visual identity from core/char3d/factory.js: body proportions (bone scales) + skin tone. Never affects the simulation.
       setLook(identity) {
+        lastLook = identity;
         const sc = boneScales(identity?.body); look = sc ? { sc, bones: Object.fromEntries(Object.keys(sc).filter(k => k !== 'root').map(k => [k, entity.findByName(k)])) } : null;
         if (look) { entity.setLocalScale(...sc.root); shaped.add(api); } else { entity.setLocalScale(1, 1, 1); shaped.delete(api); }
         if (identity?.skin) { const rgb = parseColor(identity.skin).map(v => v / 255); entity.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { if (mi.material?.name === 'asu_skin') mi.material = tinted(mi.material, 'asu_skin', rgb, cloth); })); }
         return !!look;
       },
       _applyBody() { if (!look || !entity.enabled) return; for (const [k, b] of Object.entries(look.bones)) if (b) b.setLocalScale(...look.sc[k]); },
-      setTeam(color, color2) { jerseyCss = color; if (dec) { decKey = ''; } const z = zoneColors(kit, color, color2); entity.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { const n = mi.material?.name; /* clones keep the zone name */ if (z[n]) mi.material = tinted(mi.material, n, z[n], cloth); })); },
+      setTeam(color, color2) { jerseyCss = color; teamCol = [color, color2]; if (dec) { decKey = ''; } const z = zoneColors(kit, color, color2); entity.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { const n = mi.material?.name; /* clones keep the zone name */ if (z[n]) mi.material = tinted(mi.material, n, z[n], cloth); })); },
       dispose() { shaped.delete(api); if (dec) for (const d of Object.values(dec)) if (d) { d.tex.destroy(); d.mat.destroy(); } entity.destroy(); },
     };
     return api;
