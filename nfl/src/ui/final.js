@@ -3,7 +3,7 @@ export function nflFinalData(g, { teamBy, colors, mode }) {
   const labels = ['1', '2', '3', '4'], per = { home: [0, 0, 0, 0], away: [0, 0, 0, 0] };
   let ot = false;
   for (const s of g.scoring || []) {
-    const pts = /^TD/.test(s.text) ? 7 : /^Safety/i.test(s.text) ? 2 : 3, k = s.team === g.home ? 'home' : 'away', q = Math.min(5, s.q || 1);
+    const pts = s.pts ?? (/^TD/.test(s.text) ? 7 : /^Safety/i.test(s.text) ? 2 : 3), k = s.team === g.home ? 'home' : 'away', q = Math.min(5, s.q || 1);
     if (q > 4) { ot = true; if (!labels.includes('OT')) { labels.push('OT'); per.home.push(0); per.away.push(0); } per[k][4] += pts; } else per[k][q - 1] += pts;
   }
   const T = g.box?.teams || {}, tm = a => T[a] || { plays: 0, yards: 0, passYds: 0, rushYds: 0, firstDowns: 0, turnovers: 0, sacksAllowed: 0 };

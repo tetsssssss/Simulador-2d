@@ -42,7 +42,7 @@ export async function advance(spec, c, mode = CalMode.NEXT_DAY, opts = {}) {
       if (pendingGameDay(spec, c)) {
         const ug = hasUserGame(spec, c) && myTeam(c);
         if (ug && !includeUser && c.settings.controlUserGames !== false) { res.stopped = 'USER_GAME'; break; }
-        if (ug && c.role !== 'PLAYER' && c.phase === 'REGULAR') { // roster / cap must be legal on game day
+        if (ug && c.role !== 'PLAYER' && (c.phase === 'REGULAR' || c.phase === 'PLAYOFFS')) { // roster / cap must be legal on every game day (playoff injuries too)
           const lg = spec.v3.legality(spec, c, c.userTeam);
           if (!lg.ok) { if (auto || opts.autoFix) { enforceLegality(spec, c, { includeUser: true }); } else { res.stopped = 'ILLEGAL_ROSTER'; res.issues = lg.issues; break; } }
         }
