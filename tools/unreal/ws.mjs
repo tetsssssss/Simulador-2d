@@ -29,10 +29,12 @@ export function decodeFrames(buf) {
 }
 
 // attach(httpServer, onConnection): onConnection(ws) with ws.send(text), ws.close(), ws.on('message', text), ws.on('close').
-export function attachWebSocketServer(server, onConnection, path = '/') {
+// `authorize(req)` (opcional): retorna false para recusar o handshake com 403 antes de abrir o socket (checagem de Origin/token).
+export function attachWebSocketServer(server, onConnection, path = '/', authorize = null) {
   server.on('upgrade', (req, socket) => {
     const key = req.headers['sec-websocket-key'];
     if (!key || (path !== '*' && req.url.split('?')[0] !== path)) { socket.write('HTTP/1.1 400 Bad Request\r\n\r\n'); socket.destroy(); return; }
+    if (authorize && !authorize(req)) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); return; }
     socket.write(['HTTP/1.1 101 Switching Protocols', 'Upgrade: websocket', 'Connection: Upgrade', `Sec-WebSocket-Accept: ${acceptKey(key)}`, '', ''].join('\r\n'));
     const ws = new EventEmitter(); let rest = Buffer.alloc(0), closed = false;
     ws.send = text => { if (!closed && !socket.destroyed) socket.write(encodeFrame(text)); };

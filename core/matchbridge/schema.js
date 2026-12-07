@@ -39,14 +39,14 @@ const oneOf = list => v => list.includes(v);
 const optional = f => v => v === undefined || f(v);
 const FIELDS = {
   [MSG.INIT]: { sessionId: sid, sport: oneOf(SPORTS), leagueId: T.id, seasonId: T.id, matchId: T.id, ruleset: T.str, teams: T.obj, lineups: T.obj, venue: T.obj, coords: T.obj, caps: v => Array.isArray(v) && v.every(c => CAPS.includes(c)), playback: T.obj, assets: optional(T.obj) },
-  [MSG.READY]: { sessionId: sid, viewer: T.str, viewerVersion: T.str, caps: optional(T.arr) },
+  [MSG.READY]: { sessionId: sid, viewer: T.str, viewerVersion: T.str, caps: optional(T.arr), cursor: optional(T.int) },
   [MSG.SNAP]: { sessionId: sid, reason: oneOf(SNAPSHOT_REASONS), cursor: T.int, t: T.num, phase: T.str, score: T.score, state: T.obj, entities: optional(T.arr) },
   [MSG.EVENT]: { sessionId: sid, seq: T.int, t: T.num, kind: T.str, payload: T.obj, score: optional(T.score) },
   [MSG.CMD]: { sessionId: sid, cmdId: T.id, command: oneOf(COMMANDS), args: optional(T.obj) },
   [MSG.ACK]: { sessionId: sid, cmdId: T.id, ok: T.bool, reason: optional(T.str), effect: optional(T.str) },
   [MSG.DONE]: { sessionId: sid, result: T.obj, stats: T.obj, lastSeq: T.int, eventCount: T.int, digest: T.str },
   [MSG.RESULT_ACK]: { sessionId: sid, committed: T.bool, digest: T.str },
-  [MSG.EXIT]: { sessionId: sid, reason: oneOf(['completed', 'cancelled', 'error', 'closed']), lastSeq: optional(T.int) },
+  [MSG.EXIT]: { sessionId: sid, reason: oneOf(['completed', 'cancelled', 'error', 'closed']), lastSeq: optional(T.int), digest: optional(T.str) },
   [MSG.ERR]: { sessionId: optional(T.str), code: oneOf(ERROR_CODES), message: T.str },
   [MSG.PING]: { sessionId: optional(T.str), at: T.num },
 };
