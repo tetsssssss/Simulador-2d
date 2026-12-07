@@ -44,6 +44,8 @@ test('fixtures gravadas: 3 esportes, todas as mensagens válidas, seq contíguo,
     assert.ok(done.result.winner === 'home' || done.result.winner === 'away', `${sport}: houve vencedor`);
     assert.ok(init.lineups.home.length >= 9 && init.lineups.away.length >= 9 && init.lineups.home.every(p => p.id && p.name));
     assert.ok(!init.caps.includes('pitchByPitch') || sport === 'mlb', 'capacidades só anunciadas onde o motor as fornece');
+    for (const c of ['tickPositions', 'ballTrajectory', 'playClock', 'replaySeek']) assert.ok(!init.caps.includes(c), `${sport}: ${c} não é entregue pelo fluxo, então não é anunciado`);
+    if (sport === 'mlb') assert.ok(events.some(e => e.kind === 'PITCH' && e.payload.mph > 0 && e.payload.pitchType), 'MLB: pitchByPitch tem tipo e velocidade reais do motor');
   }
 });
 

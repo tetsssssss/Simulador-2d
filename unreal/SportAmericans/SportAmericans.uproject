@@ -1,0 +1,10 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "",
+  "Category": "",
+  "Description": "Espectador 3D opcional do Sport Americans (MatchBridge). ESQUELETO NAO COMPILADO: escolha a versao do Unreal 5 instalada ao abrir (botao direito > Switch Unreal Engine version).",
+  "Modules": [
+    { "Name": "SportAmericans", "Type": "Runtime", "LoadingPhase": "Default", "AdditionalDependencies": [ "Engine" ] }
+  ],
+  "Plugins": [ { "Name": "WebSockets", "Enabled": true } ]
+}

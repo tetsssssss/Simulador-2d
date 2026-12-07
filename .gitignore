@@ -9,3 +9,6 @@ exports/anim/sheets*/
 exports/anim/atlas_frames/
 *.zip
 __pycache__/
+
+# Caminho local do espectador Unreal (cada usuario tem o seu)
+unreal/viewer.config.json

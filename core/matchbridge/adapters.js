@@ -6,11 +6,12 @@ const r2 = n => Math.round(n * 100) / 100;
 const person = (r, side) => ({ id: String(r.id), name: String(r.name || r.p?.name || r.id).slice(0, 80), jersey: r.num ?? r.jersey ?? r.jersey_number ?? null, pos: String(r.pos || r.slot || ''), side });
 const scoreOf = s => ({ home: s.score?.home ?? 0, away: s.score?.away ?? 0 });
 
-// Capacidades realmente exportadas por cada motor (verificado nos fontes e em tests/matchbridge.test.mjs).
+// Capacidades que o FLUXO atual realmente ENTREGA (verificado em tests/matchbridge.test.mjs). Posições por tick (StateSnapshot reason:'frame'), trajetória da bola,
+// relógio de jogada e busca de replay existem no motor/contrato, mas o relay ainda não as transmite — por isso NÃO são anunciadas.
 export const CAPS_BY_SPORT = {
-  mlb: ['eventStream', 'checkpoints', 'tickPositions', 'pitchByPitch', 'ballTrajectory', 'replaySeek'],
-  nhl: ['eventStream', 'checkpoints', 'tickPositions', 'penalties', 'overtime', 'replaySeek'],
-  nfl: ['eventStream', 'checkpoints', 'tickPositions', 'playClock', 'replaySeek'],
+  mlb: ['eventStream', 'checkpoints', 'pitchByPitch'],
+  nhl: ['eventStream', 'checkpoints', 'penalties', 'overtime'],
+  nfl: ['eventStream', 'checkpoints', 'penalties', 'overtime'],
 };
 console.assert(Object.values(CAPS_BY_SPORT).every(l => l.every(c => CAPS.includes(c))));
 

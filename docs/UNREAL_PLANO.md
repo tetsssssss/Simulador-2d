@@ -1,5 +1,7 @@
 # Porte para o Unreal Engine (versão PC de visual de ponta)
 
+> **Atualização 2026-12-07:** a integração opcional (MatchBridge + relay + opção "Partida 3D - Unreal" nas telas) está descrita e testada em `docs/unreal/` (README, matriz, protocolo, resultados). O espectador Unreal em si ainda **não existe** (sem Unreal Editor no ambiente). A seção "Fase B" abaixo (protocolo por tick) foi substituída pelo MatchBridge v2.
+
 Decisão do usuário (2026-11-23): **portar o Simulador para o Unreal**; o jogo web/Android atual **continua como está** (o Unreal é um produto à parte, em PC).
 Engine-alvo: Unreal Engine 5.8 (versão mais recente encontrada em 23/06/2026; **confirmar na hora de instalar**). Licença: royalty de 5% acima de US$ 1 milhão de receita bruta e um EULA com mudança em 30/10/2026 (3,5% em "Launch Everywhere with Epic") — **conferir o EULA oficial antes de lançar**.
 
