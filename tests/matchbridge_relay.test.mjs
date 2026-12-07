@@ -132,3 +132,12 @@ test('espectador que não abre: timeout vira erro explícito; sem gravar até o 
     const o = c.finishWithoutViewer(); assert.deepEqual([o.status, o.commit, o.viewer], ['completed', 'committed', false]); assert.equal(applied, 1); assert.equal(c.finishWithoutViewer().commit, 'committed', 'chamar de novo não regrava'); assert.equal(applied, 1);
   } finally { await r.close(); }
 });
+
+test('cancelar no gerente avisa o espectador (ele encerra) e não grava nada', async () => {
+  const r = await relayWith({ timeScale: 200 }), ledger = createLedger(memoryStorage()), logf = tmpLog('mgrcancel'); process.env.MOCK_LOG = logf; let applied = 0;
+  try {
+    const stream = withSession(mlb, 'sess-cnl-0001'), c = startUnrealMatch({ base: `http://127.0.0.1:${r.port}`, token: r.token, stream, ledger, apply: () => applied++ });
+    await until(() => logOf(logf).filter(l => l.type === MSG.EVENT).length > 5, 10000); c.cancel();
+    await until(() => logOf(logf).some(l => l.managerExit === 'closed'), 5000); assert.equal(applied, 0); assert.equal(ledger.list().length, 0); assert.equal(c.cancel().status, 'cancelled', 'cancelar de novo é inofensivo');
+  } finally { delete process.env.MOCK_LOG; await r.close(); }
+});

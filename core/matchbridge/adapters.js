@@ -1,6 +1,6 @@
 // Adaptadores não invasivos: leem o estado/eventos reais dos motores existentes e produzem mensagens MatchBridge.
 // Nada aqui altera o motor. O que o motor não fornece vira capacidade ausente (caps) ou campo ausente — nunca valor inventado.
-import { make, MSG, CAPS, EVENT_KINDS, digestEvents } from './schema.js';
+import { make, MSG, CAPS, EVENT_KINDS, digestEvents, toId } from './schema.js';
 
 const r2 = n => Math.round(n * 100) / 100;
 const person = (r, side) => ({ id: String(r.id), name: String(r.name || r.p?.name || r.id).slice(0, 80), jersey: r.num ?? r.jersey ?? r.jersey_number ?? null, pos: String(r.pos || r.slot || ''), side });
@@ -22,7 +22,7 @@ export const COORDS = {
 
 export function buildInit(sport, { sessionId, leagueId = 'default', seasonId = 'default', matchId, ruleset, teams, lineups, venue, playback = {}, assets }) {
   return make(MSG.INIT, sessionId, {
-    sport, leagueId, seasonId, matchId, ruleset: ruleset || `${sport}-engine`, teams, lineups, venue: venue || { id: 'generic', name: 'Estádio genérico (placeholder)', kind: sport },
+    sport, leagueId: toId(leagueId), seasonId: toId(seasonId), matchId: toId(matchId), ruleset: ruleset || `${sport}-engine`, teams, lineups, venue: venue || { id: 'generic', name: 'Estádio genérico (placeholder)', kind: sport },
     coords: COORDS[sport], caps: CAPS_BY_SPORT[sport], playback: { rate: 1, ...playback }, ...(assets ? { assets } : {}),
   });
 }

@@ -36,7 +36,7 @@ export function mountMatch(root, deps = {}) {
   const teamOpts = sel => D.teams.map(t => `<option value="${t.abbr}" ${t.abbr === sel ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   root.innerHTML = `<div class="nhl-match">
     <div class="nhl-setup toolbar"><select id="awaySel">${teamOpts(pref.away)}</select><span class="muted">@</span><select id="homeSel">${teamOpts(pref.home)}</select>
-      <span class="grow"></span><span class="muted small" id="srcNote"></span></div>
+      <span class="grow"></span><span id="unrealHost"></span><span class="muted small" id="srcNote"></span></div>
     <div class="nhl-bug" id="bug"></div>
     <div class="nhl-match-grid">
       <div class="nhl-ice-col"><div class="nhl-ice-wrap"><canvas id="rinkCanvas"></canvas><div class="nhl-pcard" id="pcard"></div><div class="evt-flash" id="evtFlash"></div></div>
@@ -72,6 +72,7 @@ export function mountMatch(root, deps = {}) {
     const away = { abbr: pref.away, name: teamBy(pref.away).name, brand: nhlColor(pref.away), color: ak[0], color2: ak[1], lineup: buildLineup(ar) };
     const src = [rosterSource(pref.home), rosterSource(pref.away)];
     $('#srcNote').textContent = pend ? `★ Jogo da carreira “${pend.careerName}” — o resultado volta para o Career Hub` : src.includes('snapshot') ? 'Elencos: snapshot local 2023-24 (NHL API indisponível)' : 'Elencos: NHL Web API';
+    view.teams = { home, away };
     if (deps.createEngine) {
       view.engine = deps.createEngine({ home, away, seed: pend ? pend.seed : `${pref.away}@${pref.home}#${view.seedN || 0}` });
       if (pend) { $('#homeSel').disabled = true; $('#awaySel').disabled = true; }
@@ -202,9 +203,8 @@ export function mountMatch(root, deps = {}) {
     audio.play('uiConfirm', { category: 'UI' });
   }
   // career game finished → result (score + per-player lines keyed by raw roster id) back to the Career Hub
-  function reportToCareer() {
+  function reportToCareer(S = view.engine.state) {
     view.reported = true;
-    const S = view.engine.state;
     writeResult({ careerId: pend.careerId, key: pend.key, h: pend.h, a: pend.a, hs: S.score.home, as: S.score.away, ot: S.period >= 4, lines: nhlLinesFromState(S) });
     const el = $('#ctrlExtra');
     if (el) { el.insertAdjacentHTML('afterbegin', '<button class="primary" id="backHub">Voltar ao Career Hub ↩</button>'); el.querySelector('#backHub').onclick = () => goTo('career'); }
@@ -215,9 +215,20 @@ export function mountMatch(root, deps = {}) {
 
   function dispose() {
     if (view.disposed) return;
-    view.disposed = true; un3d?.(); unPinch?.(); replayUi.dispose(); audio.setBedLevel('skates', 0); unfocus?.(); cancelAnimationFrame(view.raf); renderer.dispose(); view.engine?.dispose?.(); pres.unmount?.(); pres.engine?.dispose(); pres.unControls?.();
+    view.disposed = true; view.unUnreal?.(); un3d?.(); unPinch?.(); replayUi.dispose(); audio.setBedLevel('skates', 0); unfocus?.(); cancelAnimationFrame(view.raf); renderer.dispose(); view.engine?.dispose?.(); pres.unmount?.(); pres.engine?.dispose(); pres.unControls?.();
     window.__nhlLoops = Math.max(0, (window.__nhlLoops || 1) - 1);
   }
+  // Opção "Partida 3D - Unreal" (opcional): grava a MESMA partida oficial (mesma semente/elencos) e a envia ao relay; PlayCanvas segue intacto.
+  if (store.get('asu_unreal') !== '0') import('../../../core/matchbridge/ui.js').then(m => { if (view.disposed || !$('#unrealHost')) return; view.unUnreal = m.mountUnrealOption($('#unrealHost'), {
+    sport: 'nhl',
+    buildStream: async (sessionId, onProgress) => {
+      if (!view.teams || !deps.createEngine) throw new Error('elencos ainda carregando');
+      const seed = pend ? pend.seed : `${pref.away}@${pref.home}#${view.seedN || 0}`, clone = t => { try { return structuredClone(t); } catch { return t; } };
+      const { recordEngineAsync } = await import('../../../core/matchbridge/record.js');
+      return recordEngineAsync('nhl', deps.createEngine({ home: clone(view.teams.home), away: clone(view.teams.away), seed }), { sessionId, matchId: pend ? `career:${pend.careerId}:${pend.key}` : `nhl:${seed}` }, onProgress);
+    },
+    apply: stream => { if (pend && !view.reported) reportToCareer(stream.state); },
+  }); }).catch(() => {});
   window.__nhlLoops = (window.__nhlLoops || 0) + 1;
   restart();
   view.raf = requestAnimationFrame(frame);

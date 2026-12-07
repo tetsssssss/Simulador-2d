@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validate, decode, encode, make, MSG, SCHEMA_VERSION, MAX_MESSAGE_BYTES, versionCompatible, digestEvents, EVENT_KINDS } from '../core/matchbridge/schema.js';
+import { toId, validate, decode, encode, make, MSG, SCHEMA_VERSION, MAX_MESSAGE_BYTES, versionCompatible, digestEvents, EVENT_KINDS } from '../core/matchbridge/schema.js';
 import { createSession, createInbox, canTransition } from '../core/matchbridge/session.js';
 import { createLedger, commitOnce } from '../core/matchbridge/ledger.js';
-import { recordMlb, recordNhl, recordNfl, memoryStorage } from '../tools/matchbridge/headless.mjs';
+import { recordMlb, recordNhl, recordNfl, memoryStorage, makeMlbEngine, makeNhlEngine } from '../tools/matchbridge/headless.mjs';
 import { lines, FIXTURE_SEEDS } from '../tools/matchbridge/make_fixtures.mjs';
 
 const fx = sport => readFileSync(new URL(`../unreal/fixtures/${sport}.matchbridge.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
@@ -102,4 +102,22 @@ test('ledger: um resultado por sessão e por partida; duplicata e segunda sessã
   assert.equal(applied, 1); assert.deepEqual(got.score, { home: 3, away: 2 });
   const L2 = createLedger(st); assert.equal(L2.get('sess-led-0001').digest, 'abc', 'sobrevive a recarregar'); assert.equal(L2.list().length, 1);
   assert.equal(createLedger({ getItem: () => '{corrompido', setItem() {} }).list().length, 0, 'armazenamento corrompido não derruba');
+});
+
+test('paridade com o caminho do PlayCanvas: o motor avançado por quadros (advance, como no jogo ao vivo) termina com o mesmo placar e os mesmos eventos que o gravador do MatchBridge', () => {
+  for (const [sport, make, rec] of [['mlb', makeMlbEngine, recordMlb], ['nhl', makeNhlEngine, recordNhl]]) {
+    const live = make({ seed: 'parity-live' }); let guard = 0; while (!live.state.over && guard++ < 2e6) live.advance(1 / 60);   // 60 fps de relógio de parede, velocidade 1
+    const rec1 = rec({ seed: 'parity-live' });
+    assert.deepEqual(live.state.score, rec1.done.result.score, `${sport}: mesmo placar`); assert.equal(live.state.events.length, rec1.events.length, `${sport}: mesma contagem de eventos`);
+    assert.deepEqual(live.state.events.map(e => e.type), rec1.events.map(e => e.kind), `${sport}: mesma ordem de eventos`);
+  }
+});
+
+test('ids livres (ex.: "BOS@NYY#0") viram ids válidos e o gerente recusa um fluxo inválido antes de falar com o relay', async () => {
+  assert.equal(toId('BOS@NYY#0'), 'BOS_NYY_0'); assert.equal(toId(''), 'x'); assert.equal(toId('a'.repeat(100)).length, 64);
+  const r = recordMlb({ seed: 'toid', matchId: 'BOS@NYY#0' }); assert.equal(r.init.matchId, 'BOS_NYY_0'); assert.ok(validate(r.init).ok);
+  const { startUnrealMatch } = await import('../core/matchbridge/manager.js'); const states = [];
+  const bad = { ...r, init: { ...r.init, matchId: 'ruim com espaço' } };
+  const c = startUnrealMatch({ stream: bad, ledger: createLedger(memoryStorage()), apply() { assert.fail('não pode gravar'); }, launch: false, token: 'x', onStatus: s => states.push(s) });
+  await new Promise(res => setTimeout(res, 80)); assert.equal(c.status, 'failed'); assert.match(states.at(-1).message, /fluxo inválido \(MatchInit\)/);
 });

@@ -1,6 +1,6 @@
 // Lado do gerente: envia o fluxo oficial ao relay, lança o espectador, e grava o resultado UMA vez (ledger) quando o espectador conclui.
 // Funciona no navegador e em Node 22+ (usa WebSocket/fetch globais). O gerente continua sendo a única fonte do resultado.
-import { MSG, make, decode, digestEvents } from './schema.js';
+import { MSG, make, decode, digestEvents, validate } from './schema.js';
 import { commitOnce } from './ledger.js';
 
 export async function probeRelay(base = 'http://127.0.0.1:8777', { fetchImpl = fetch, timeoutMs = 1500 } = {}) {
@@ -21,6 +21,7 @@ export function startUnrealMatch({ base = 'http://127.0.0.1:8777', token = null,
   const commit = () => { const r = commitOnce(ledger, { sessionId, matchId, sport: stream.init.sport, result: stream.done.result, digest: stream.done.digest }, apply); return r; };
   (async () => {
     try {
+      for (const m of [stream.init, ...stream.events, ...stream.snapshots, stream.done]) { const v = validate(m); if (!v.ok) throw new Error(`fluxo inválido (${m.type}${m.seq ? ' #' + m.seq : ''}): ${v.errors[0]}`); }   // falha cedo e claro, antes de falar com o relay
       if (!token) { const h = await (await fetchImpl(`${base}/handshake`)).json(); token = h.token; }
       ws = new WebSocketImpl(`${base.replace(/^http/, 'ws')}/ws?role=manager&session=${sessionId}&token=${token}`);
       await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = () => bad(new Error('relay_connect_failed')); });
@@ -47,7 +48,9 @@ export function startUnrealMatch({ base = 'http://127.0.0.1:8777', token = null,
     sessionId, promise, get status() { return status; }, get outcome() { return outcome; },
     // Escolha explícita do usuário quando o espectador não está disponível: grava o resultado oficial já calculado (uma vez só).
     finishWithoutViewer() { if (settled) return outcome; const r = commit(); set('completed', { commit: r.status, viewer: false }); finish({ status: 'completed', commit: r.status, viewer: false }); return outcome; },
-    cancel() { set('cancelled'); finish({ status: 'cancelled', commit: 'none' }); },
+    // Nova tentativa de lançar o espectador (mesma sessão: o relay recupera por checkpoint se ele já tinha assistido parte).
+    async retry() { if (settled) return false; try { const r = await fetchImpl(`${base}/launch`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-asu-token': token }, body: JSON.stringify({ sessionId, sport: stream.init.sport }) }); if (!r.ok) { set('launch_failed', { code: (await r.json().catch(() => ({}))).error || r.status }); return false; } set('launching'); return true; } catch (e) { set('failed', { message: String(e.message || e) }); return false; } },
+    cancel() { if (settled) return outcome; set('cancelled'); finish({ status: 'cancelled', commit: 'none' }); return outcome; },
   };
 }
 export { digestEvents };

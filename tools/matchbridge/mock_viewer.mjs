@@ -17,6 +17,7 @@ ws.onmessage = ev => {
   else if (m.type === MSG.EVENT) { inbox.push(m); if (m.score) lastScore = m.score; if (+process.env.MOCK_CRASH_AT === m.seq) process.exit(3); }
   else if (m.type === MSG.DONE) {   // após recuperação por snapshot o log local é parcial: confere só o cursor final
     const ok = recovered ? inbox.last === m.lastSeq : (m.digest === inbox.digest() && m.eventCount === inbox.log.length); log({ done: true, digestOk: ok, got: inbox.log.length, lastScore }); send(make(MSG.EXIT, id, { reason: ok ? 'completed' : 'error', lastSeq: inbox.last, digest: inbox.digest() })); }
+  else if (m.type === MSG.EXIT) { log({ managerExit: m.reason }); setTimeout(() => process.exit(0), 20); }
   else if (m.type === MSG.RESULT_ACK) { log({ resultAck: m.committed }); setTimeout(() => process.exit(0), 20); }
 };
 ws.onerror = () => process.exit(2);

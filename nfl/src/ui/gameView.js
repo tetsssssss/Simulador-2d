@@ -552,7 +552,7 @@ function renderSetup(root, deps) {
   root.innerHTML = `${suspended ? `<div class="panel resume"><b>Partida em andamento:</b> ${esc(suspended.g.away)} ${suspended.g.awayScore} x ${suspended.g.homeScore} ${esc(suspended.g.home)} · ${esc(MODES[suspended.mode].label)} <button class="primary" id="resume">Continuar</button><button id="discard">Descartar</button></div>` : ''}
   <div class="mode-grid">${Object.entries(MODES).map(([k, v]) => `<button class="mode-card ${pref.mode === k ? 'on' : ''}" data-mode="${k}"><span class="mode-ic">${v.icon}</span><b>${v.label}</b><small>${v.desc}</small></button>`).join('')}</div>
   <div class="panel setup-panel" id="setup"></div>`;
-  const $ = s => root.querySelector(s);
+  const $ = s => root.querySelector(s); let unUnreal = null;
   function drawForm() {
     const md = pref.mode;
     let html = '';
@@ -562,16 +562,27 @@ function renderSetup(root, deps) {
       else {
         const opp = teamBy(nextG.opp), me = teamBy(career.team);
         html = `<div class="matchup">${teamLogo(nextG.home ? opp : me, 'lg')}<div><small class="muted">Semana ${nextG.week}</small><h3>${esc(nextG.home ? opp.abbr : me.abbr)} @ ${esc(nextG.home ? me.abbr : opp.abbr)}</h3></div>${teamLogo(nextG.home ? me : opp, 'lg')}</div>
-          <div class="call-actions"><button class="primary" data-start="CAREER_COACH">📋 Jogar como técnico</button><button data-start="CAREER_WATCH">📺 Assistir (CPU)</button><button data-start="CAREER_SIM">⏭ Simular com o motor</button></div><p class="muted" id="simMsg"></p>`;
+          <div class="call-actions"><button class="primary" data-start="CAREER_COACH">📋 Jogar como técnico</button><button data-start="CAREER_WATCH">📺 Assistir (CPU)</button><button data-start="CAREER_SIM">⏭ Simular com o motor</button><span id="unrealHost"></span></div><p class="muted" id="simMsg"></p>`;
       }
     } else {
       html = `<div class="form-row"><label>Visitante<select id="awaySel">${tOpts(pref.away)}</select></label><span class="at">@</span><label>Mandante<select id="homeSel">${tOpts(pref.home)}</select></label>
         ${md === 'COACH' ? `<label>Seu time<select id="sideSel"><option value="home" ${pref.side === 'home' ? 'selected' : ''}>Mandante</option><option value="away" ${pref.side === 'away' ? 'selected' : ''}>Visitante</option></select></label>` : ''}
         <label>Seed<input id="seedIn" placeholder="aleatória" value="${esc(pref.seed)}" size="12"></label></div>
         <div class="matchup">${teamLogo(teamBy(pref.away), 'lg')}<h3>${esc(pref.away)} @ ${esc(pref.home)}</h3>${teamLogo(teamBy(pref.home), 'lg')}</div>
-        <div class="call-actions"><button class="primary" data-start="${md}">Iniciar ${esc(MODES[md].label)} ▶</button></div>`;
+        <div class="call-actions"><button class="primary" data-start="${md}">Iniciar ${esc(MODES[md].label)} ▶</button>${md === 'SPECTATOR' ? '<span id="unrealHost"></span>' : ''}</div>`;
     }
     $('#setup').innerHTML = html;
+    unUnreal?.(); unUnreal = null;   // opção "Partida 3D - Unreal" (opcional; só CPU x CPU e "Assistir" da carreira): PlayCanvas e os demais modos seguem intactos
+    if ($('#unrealHost') && !(md === 'CAREER' && !(career && nextG)) && (() => { try { return localStorage.getItem('asu_unreal') !== '0'; } catch { return true; } })()) import('../../../core/matchbridge/ui.js').then(m => {
+      const host = $('#unrealHost'); if (!host || unUnreal) return; const isCareer = md === 'CAREER', hh = isCareer ? (nextG.home ? career.team : nextG.opp) : pref.home, aa = isCareer ? (nextG.home ? nextG.opp : career.team) : pref.away;
+      unUnreal = m.mountUnrealOption(host, { sport: 'nfl',
+        buildStream: async (sessionId) => {
+          const seed = isCareer ? `${career.seed}-W${nextG.week}` : (pref.seed || (pref._ur ||= `unreal-${Date.now().toString(36)}`)), quarterMin = deps.settings().gameplay.quarterMin;
+          const { recordNflMatch } = await import('../game/bridge.js'); const rows = isCareer ? deps.careerRoster(state.roster) : state.roster;
+          return recordNflMatch({ rows, home: hh, away: aa, seed, quarterMin, tuning: deps.tuning(), sessionId, matchId: isCareer ? `nfl-career:${career.seed}:W${nextG.week}` : `nfl:${aa}@${hh}:${seed}`, colors: TEAM_COLORS });
+        },
+        apply: stream => { if (isCareer) deps.finishCareerGame(stream.state); } });   // carreira: mesmo caminho do jogo normal, uma vez só (ledger por partida do calendário)
+    }).catch(() => {});
     const bind = (id, k) => { const el = $(id); if (el) el.onchange = () => { pref[k] = el.value; drawForm(); }; };
     bind('#awaySel', 'away'); bind('#homeSel', 'home'); bind('#sideSel', 'side');
     if ($('#seedIn')) $('#seedIn').oninput = e => { pref.seed = e.target.value.trim(); };
@@ -579,6 +590,7 @@ function renderSetup(root, deps) {
     root.querySelectorAll('[data-start]').forEach(b => b.onclick = () => start(b.dataset.start));
   }
   async function start(kind) {
+    unUnreal?.(); unUnreal = null;
     const quarterMin = deps.settings().gameplay.quarterMin;
     if (kind.startsWith('CAREER')) {
       const me = career.team, home = nextG.home ? me : nextG.opp, away = nextG.home ? nextG.opp : me;

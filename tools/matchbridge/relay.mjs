@@ -100,7 +100,7 @@ export async function startRelay({ port = 0, host = '127.0.0.1', token = randomB
     const cors = allowed ? { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'content-type,x-asu-token', 'access-control-allow-methods': 'GET,POST,OPTIONS', vary: 'origin' } : {};
     const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json', ...cors }); res.end(JSON.stringify(body)); };
     if (!originOk(origin)) return json(403, { error: 'origin_not_allowed' });
-    if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
+    if (req.method === 'OPTIONS') { res.writeHead(204, { ...cors, ...(allowed && req.headers['access-control-request-private-network'] ? { 'access-control-allow-private-network': 'true' } : {}) }); return res.end(); }   // Private Network Access: páginas não-loopback (PWA hospedado) → relay local, só para origem permitida
     const u = parse(req); if (!u) return json(400, { error: 'bad_url' });
     if (u.pathname === '/status') return json(200, { ok: true, schema: SCHEMA_VERSION, viewerConfigured: !!viewerCommand, sessions: sessions.size });
     if (u.pathname === '/handshake' && origin) return json(200, { token, schema: SCHEMA_VERSION });   // só com Origin permitido (página do próprio app)
@@ -113,7 +113,7 @@ export async function startRelay({ port = 0, host = '127.0.0.1', token = randomB
       const s = getSession(j.sessionId); if (!s) return json(429, { error: 'too_many_sessions' });
       if (s.child && s.child.exitCode === null) return json(409, { error: 'already_launched' });
       const [exe, ...fixed] = viewerCommand;
-      try { s.child = spawn(exe, [...fixed, `-MatchSession=${s.id}`, `-MatchRelay=ws://127.0.0.1:${http.address().port}/ws`], { env: { ...process.env, ASU_MATCH_TOKEN: token }, stdio: 'ignore', shell: false }); }
+      try { s.child = spawn(exe, [...fixed, `-MatchSession=${s.id}`, `-MatchRelay=ws://127.0.0.1:${http.address().port}/ws`], { env: { ...process.env, ASU_MATCH_TOKEN: token }, stdio: process.env.ASU_RELAY_DEBUG ? 'inherit' : 'ignore', shell: false }); }
       catch (e) { return json(500, { error: 'spawn_failed', message: String(e.message).slice(0, 120) }); }
       s.child.on('error', e => { log('viewer error', e.message); fail(s, 'internal', 'não foi possível iniciar o espectador'); }); s.fsm.transition('launching', 'spawn');
       s.launchTimer = setTimeout(() => { if (s.fsm.is('launching')) { fail(s, 'timeout', 'espectador não ficou pronto a tempo'); try { s.child?.kill(); } catch { /* já saiu */ } } }, launchTimeoutMs);
@@ -124,7 +124,7 @@ export async function startRelay({ port = 0, host = '127.0.0.1', token = randomB
   attachWebSocketServer(http, (ws, req) => {
     const u = parse(req), role = u.searchParams.get('role'), id = u.searchParams.get('session'), s = getSession(id);
     if (!s) { err(ws, id, 'internal', 'limite de sessões'); return ws.close(); }
-    if (role === 'manager') { if (s.mgr) { err(ws, id, 'duplicate_session', 'já existe gerente conectado'); return ws.close(); } s.mgr = ws; ws.on('message', t => onManager(ws, s, t)); ws.on('close', () => { if (s.mgr === ws) s.mgr = null; }); }
+    if (role === 'manager') { if (s.mgr) { err(ws, id, 'duplicate_session', 'já existe gerente conectado'); return ws.close(); } s.mgr = ws; ws.on('message', t => onManager(ws, s, t)); ws.on('close', () => { if (s.mgr === ws) { s.mgr = null; if (!s.fsm.is('acknowledged', 'closed') && !s.cancelled) { s.cancelled = true; send(s.viewer, make(MSG.EXIT, s.id, { reason: 'closed' })); } } }); }   // gerente saiu antes do fim: avisa o espectador, nada é gravado
     else { if (s.viewer) { try { s.viewer.close(); } catch { /* substituído */ } } ws.on('message', t => onViewer(ws, s, t)); ws.on('close', () => { if (s.viewer === ws) { s.viewer = null; if (!s.finished && !s.cancelled && s.fsm.is('running', 'paused', 'ready')) { s.fsm.transition('failed', 'viewer desconectou'); send(s.mgr, make(MSG.EXIT, s.id, { reason: 'closed', lastSeq: s.delivered })); } } }); }
   }, '/ws', authorize);
   await new Promise(r => http.listen(port, host, r));

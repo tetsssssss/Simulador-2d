@@ -49,7 +49,7 @@ export function mountMatch(root, deps = {}) {
   const view = { raf: 0, disposed: false, state: null, engine: null, selected: null, last: 0 };
   const teamOpts = sel => D.teams.map(t => `<option value="${t.abbr}" ${t.abbr === sel ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   root.innerHTML = `<div class="mlb-match">
-    <div class="toolbar mlb-setup"><select id="awaySel">${teamOpts(pref.away)}</select><span class="muted">@</span><select id="homeSel">${teamOpts(pref.home)}</select><span class="grow"></span><span class="muted small" id="srcNote"></span></div>
+    <div class="toolbar mlb-setup"><select id="awaySel">${teamOpts(pref.away)}</select><span class="muted">@</span><select id="homeSel">${teamOpts(pref.home)}</select><span class="grow"></span><span id="unrealHost"></span><span class="muted small" id="srcNote"></span></div>
     <div class="mlb-bug" id="bug"></div>
     <div class="mlb-match-grid">
       <div class="mlb-field-col"><div class="mlb-field-wrap2"><canvas id="fieldCanvas"></canvas><div class="mlb-pcard2" id="pcard"></div><div class="mlb-pitchinfo" id="pitchInfo"></div><div class="evt-flash" id="evtFlash"></div></div>
@@ -89,6 +89,7 @@ export function mountMatch(root, deps = {}) {
     const [hk, ak] = separateKits([h.color, h.color2], [a.color, a.color2]);
     const home = withSide({ ...h, brand: h.color, color: hk[0], color2: hk[1] }, 'home'), away = withSide({ ...a, brand: a.color, color: ak[0], color2: ak[1] }, 'away');
     $('#srcNote').innerHTML = pend ? `★ Jogo da carreira “${esc(pend.careerName)}” — o resultado volta para o Career Hub` : [h, a].some(t => t.source === 'demo') ? '<span class="bad">Elenco DEMO (MLB StatsAPI indisponível) — sem nomes/fotos reais</span>' : 'Elencos: MLB StatsAPI (2026)';
+    view.teams = { home, away };
     if (deps.createEngine) { view.engine = deps.createEngine({ home, away, seed: pend ? pend.seed : `${pref.away}@${pref.home}#${view.seedN || 0}` });
       if (pend) { $('#homeSel').disabled = true; $('#awaySel').disabled = true; } view.state = view.engine.state; }
     else view.state = staticState(home, away);
@@ -233,9 +234,8 @@ export function mountMatch(root, deps = {}) {
     audio.play('uiConfirm', { category: 'UI' });
   }
   // career game finished → result (score + per-player lines keyed by raw roster id) back to the Career Hub
-  function reportToCareer() {
+  function reportToCareer(S = view.engine.state) {
     view.reported = true;
-    const S = view.engine.state;
     writeResult({ careerId: pend.careerId, key: pend.key, h: pend.h, a: pend.a, hs: S.score.home, as: S.score.away, ot: S.inning > 9, lines: mlbLinesFromState(S) });
     const el = $('#ctrlExtra');
     if (el) { el.insertAdjacentHTML('afterbegin', '<button class="primary" id="backHub">Voltar ao Career Hub ↩</button>'); el.querySelector('#backHub').onclick = () => goTo('career'); }
@@ -245,9 +245,20 @@ export function mountMatch(root, deps = {}) {
   function restart() { view.finalShown = false; hideFinal(root.querySelector('.mlb-field-wrap2') || root); view.engine?.dispose?.(); view.engine = null; view.state = null; setup().catch(err => { $('#bug').innerHTML = `<div class="mlb-notice bad">${esc(err.message)}</div>`; }); }
   function dispose() {
     if (view.disposed) return;
-    view.disposed = true; un3d?.(); unPinch?.(); replayUi.dispose(); unfocus?.(); cancelAnimationFrame(view.raf); renderer.dispose(); view.engine?.dispose?.(); pres.unmount?.(); pres.engine?.dispose(); pres.unControls?.();
+    view.disposed = true; view.unUnreal?.(); un3d?.(); unPinch?.(); replayUi.dispose(); unfocus?.(); cancelAnimationFrame(view.raf); renderer.dispose(); view.engine?.dispose?.(); pres.unmount?.(); pres.engine?.dispose(); pres.unControls?.();
     window.__mlbLoops = Math.max(0, (window.__mlbLoops || 1) - 1);
   }
+  // Opção "Partida 3D - Unreal" (opcional): grava a MESMA partida oficial (mesma semente/elencos do motor acima) e a envia ao relay; PlayCanvas segue intacto.
+  if (store.get('asu_unreal') !== '0') import('../../../core/matchbridge/ui.js').then(m => { if (view.disposed || !$('#unrealHost')) return; view.unUnreal = m.mountUnrealOption($('#unrealHost'), {
+    sport: 'mlb',
+    buildStream: async (sessionId, onProgress) => {
+      if (!view.teams || !deps.createEngine) throw new Error('elencos ainda carregando');
+      const seed = pend ? pend.seed : `${pref.away}@${pref.home}#${view.seedN || 0}`, clone = t => { try { return structuredClone(t); } catch { return t; } };
+      const { recordEngineAsync } = await import('../../../core/matchbridge/record.js');
+      return recordEngineAsync('mlb', deps.createEngine({ home: clone(view.teams.home), away: clone(view.teams.away), seed }), { sessionId, matchId: pend ? `career:${pend.careerId}:${pend.key}` : `mlb:${seed}` }, onProgress);
+    },
+    apply: stream => { if (pend && !view.reported) reportToCareer(stream.state); },   // carreira: mesmo caminho do PlayCanvas, uma vez só (view.reported); amistoso: só o ledger
+  }); }).catch(() => {});
   window.__mlbLoops = (window.__mlbLoops || 0) + 1;
   restart();
   view.raf = requestAnimationFrame(frame);

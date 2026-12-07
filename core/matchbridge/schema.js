@@ -23,6 +23,8 @@ export const EVENT_KINDS = {
 };
 
 const ID = /^[A-Za-z0-9_.:-]{1,64}$/;
+// Converte textos livres (ex.: "BOS@NYY#0") em ids estáveis válidos; caracteres fora do padrão viram "_".
+export const toId = v => String(v ?? '').replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 64) || 'x';
 export const SESSION_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const sid = v => typeof v === 'string' && SESSION_ID.test(v);
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
