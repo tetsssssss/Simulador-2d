@@ -270,22 +270,25 @@ export function applySpecial(g, kind, ls) {
 
 // Headless full game with the real engine (every snap is an NFLPlay run to the whistle). Yields between chunks
 // so the UI can stay responsive. Used by career "Sim game" and Spectator "Sim to end".
-export async function simulateGame({ roster, home, away, seed, tuning, quarterMin = 15, postseason = false, controls = {}, onProgress }) {
+const preState = g => ({ quarter: g.quarter, clock: g.clock, down: g.down, distance: g.distance, ballOn: g.ballOn, possession: g.possession, home: g.homeScore, away: g.awayScore });
+export async function simulateGame({ roster, home, away, seed, tuning, quarterMin = 15, postseason = false, controls = {}, onProgress, observer }) {
   const g = newGameState({ home, away, seed, quarterMin }); g.postseason = postseason;   // playoffs: OT periods until someone scores
-  return simulateRest(g, makeLineupCache(() => roster), { tuning, controls, onProgress });
+  return simulateRest(g, makeLineupCache(() => roster), { tuning, controls, onProgress, observer });
 }
 
 // Continue an existing game to the final whistle with CPU calls on both sides.
-export async function simulateRest(g, cache, { tuning, controls = {}, onProgress } = {}) {
+// `observer` (opcional, só leitura): recebe { kind:'play'|'special', pre, g, sim?, special?, ls } depois de cada jogada oficial; usado pelo MatchBridge. Sem observer o comportamento é idêntico.
+export async function simulateRest(g, cache, { tuning, controls = {}, onProgress, observer } = {}) {
   let n = 0;
   while (!g.over && n < 900) {
     const ls = cache.get(offAbbr(g), defAbbr(g));
     const sp = cpuSpecialCall(g, ls);
-    if (sp) { applySpecial(g, sp, ls); n++; continue; }
+    if (sp) { const pre = observer ? preState(g) : null; const res = applySpecial(g, sp, ls); observer?.({ kind: 'special', special: sp, pre, g, res, ls }); n++; continue; }
     const call = { ...cpuOffenseCall(g), defCall: cpuDefenseCall(g) };
     const sim = snap(g, ls, call, tuning);
     while (step(sim));
-    applyPlay(g, sim, ls.who, ls.st, ls.stDef);
+    const pre = observer ? preState(g) : null; const res = applyPlay(g, sim, ls.who, ls.st, ls.stDef);
+    observer?.({ kind: 'play', pre, g, sim, res, ls });
     if (++n % 12 === 0) { onProgress?.(g); await new Promise(res => setTimeout(res, 0)); }
     if (controls.cancel) break;
   }

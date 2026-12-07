@@ -1,0 +1,93 @@
+{
+  "schema": "2.0.0",
+  "note": "Gravado dos motores reais com semente fixa. Não é telemetria externa nem partida jogada no Unreal.",
+  "fixtures": {
+    "mlb": {
+      "seed": "fx-mlb-1",
+      "matchId": "mlb-BOS-NYY-fx-mlb-1",
+      "sessionId": "sess-mlb-0001",
+      "events": 880,
+      "snapshots": 20,
+      "digest": "5e66a6573e2ad084",
+      "result": {
+        "score": {
+          "home": 8,
+          "away": 7
+        },
+        "winner": "home",
+        "innings": 9,
+        "hits": {
+          "home": 12,
+          "away": 17
+        },
+        "errors": {
+          "home": 0,
+          "away": 0
+        },
+        "linescore": {
+          "home": [
+            0,
+            0,
+            2,
+            4,
+            0,
+            0,
+            0,
+            0,
+            2
+          ],
+          "away": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            2,
+            0,
+            3
+          ]
+        },
+        "walkoff": true
+      }
+    },
+    "nhl": {
+      "seed": "fx-nhl-1",
+      "matchId": "nhl-TOR-BOS-fx-nhl-1",
+      "sessionId": "sess-nhl-0001",
+      "events": 3170,
+      "snapshots": 64,
+      "digest": "5ad5c89208860c44",
+      "result": {
+        "score": {
+          "home": 4,
+          "away": 3
+        },
+        "winner": "home",
+        "periods": 3,
+        "shots": {
+          "home": 40,
+          "away": 33
+        },
+        "shootout": false
+      }
+    },
+    "nfl": {
+      "seed": "fx-nfl-1",
+      "matchId": "nfl-NE-SEA-fx-nfl-1",
+      "sessionId": "sess-nfl-0001",
+      "events": 1225,
+      "snapshots": 189,
+      "digest": "31c5f3fedc563d54",
+      "result": {
+        "score": {
+          "home": 20,
+          "away": 34
+        },
+        "winner": "away",
+        "quarter": 4,
+        "overtime": false
+      }
+    }
+  }
+}
