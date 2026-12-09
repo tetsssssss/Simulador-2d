@@ -18,7 +18,7 @@ const STATUS_PT = {
   completed: 'Partida concluída e resultado gravado.', cancelled: 'Cancelada. Nenhum resultado foi gravado.', viewer_lost: 'O espectador fechou ou caiu antes do fim. Nada foi gravado.',
   timeout: 'O espectador não ficou pronto a tempo.', launch_failed: 'Não foi possível abrir o espectador.', error: 'Erro no relay.', failed: 'Não foi possível falar com o relay local.',
 };
-const HELP = `<ol class="mb-help"><li>Instale o espectador Unreal (pacote Windows) — <em>ainda não distribuído com este projeto</em>.</li>
+const HELP = `<ol class="mb-help"><li>Gere o espectador Unreal rodando <code>BUILD_UNREAL.bat</code> (requer Unreal Engine 5.8).</li>
 <li>Em <code>unreal/viewer.config.json</code> informe o caminho dele: <code>{"command":["C:/Caminho/SportAmericans.exe"]}</code>.</li>
 <li>Inicie o relay local: <code>node tools/matchbridge/relay.mjs</code> (ou <code>START_UNREAL.bat</code> no Windows).</li>
 <li>Volte aqui e clique em <b>Verificar de novo</b>. O PlayCanvas continua funcionando sem nada disso.</li></ol>`;

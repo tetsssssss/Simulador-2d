@@ -24,3 +24,12 @@
 - Carreira com resultado vindo do Unreal (MLB/NHL/NFL): código escrito, **não exercitado** no navegador.
 - Qualquer coisa dentro do Unreal: não compilada, não aberta, não empacotada.
 - Android/PWA hospedado.
+
+## Windows com Unreal 5.8 (2026-12-08)
+| O quê | Resultado |
+|---|---|
+| `node --test tests/matchbridge*.test.mjs` | 18/18 |
+| Relay real + `.exe` empacotado, gerente de teste, gravações | MLB 880/880, NHL 3170/3170, NFL 1225/1225; `ViewerExit: completed` |
+| Gravações no modo `-game` | capturas das três cenas conferidas |
+Não testado: teclas de pausa/velocidade/câmera, carreira com resultado vindo do Unreal, FPS.
+Atletas HD importados (3 malhas, 419 animações) e pacote regerado; relay + .exe repetido com sucesso nos três esportes.

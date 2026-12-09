@@ -31,6 +31,10 @@ test('segurança: só loopback; token, origem e sessão obrigatórios; /launch e
     assert.equal((await open(`ws://127.0.0.1:${r.port}/ws?role=manager&session=../../x&token=${r.token}`)).ok, false, 'sessão inválida');
     assert.equal((await open(`ws://127.0.0.1:${r.port}/ws?role=root&session=sess-sec-0001&token=${r.token}`)).ok, false, 'papel inválido');
     const good = await open(`ws://127.0.0.1:${r.port}/ws?role=manager&session=sess-sec-0001&token=${r.token}`); assert.ok(good.ok); good.ws.close();
+    const nativo = { origin: 'http://127.0.0.1' };   // o que o WebSocket do Unreal envia
+    const ue = await open(`ws://127.0.0.1:${r.port}/ws?role=viewer&session=sess-sec-0002&token=${r.token}`, nativo); assert.ok(ue.ok, 'espectador Unreal conecta'); ue.ws.close();
+    assert.equal((await open(`ws://127.0.0.1:${r.port}/ws?role=viewer&session=sess-sec-0003&token=errado`, nativo)).ok, false, 'token continua obrigatório');
+    assert.equal((await open(`ws://127.0.0.1:${r.port}/ws?role=manager&session=sess-sec-0004&token=${r.token}`, nativo)).ok, false, 'a exceção não vale para o gerente');
     assert.equal((await fetch(`${base}/handshake`)).status, 404, 'sem Origin não entrega o token');
     assert.equal((await fetch(`${base}/handshake`, { headers: { origin: 'http://evil.example' } })).status, 403);
     const h = await fetch(`${base}/handshake`, { headers: { origin: ORIGIN } }); assert.equal(h.headers.get('access-control-allow-origin'), ORIGIN); assert.equal((await h.json()).token, r.token);

@@ -1,6 +1,6 @@
 # Relatório de desempenho
 
-**Unreal: nenhuma medição.** Sem Unreal Editor, GPU ou Windows aqui — FPS, tempos de quadro, CPU/GPU/memória do espectador, tempo de carga e estabilidade de partida longa **não foram medidos** e nenhuma meta (60 FPS @ 1080p) deve ser lida como resultado.
+**Unreal: ainda sem medição.** FPS, tempos de quadro, CPU/GPU/memória do espectador, tempo de carga e estabilidade de partida longa **não foram medidos** e nenhuma meta (60 FPS @ 1080p) deve ser lida como resultado.
 
 ## O que foi medido (gerente, Node 22, 4 CPUs, 3 execuções por esporte, mesma máquina de teste)
 | Esporte | Gravar a partida oficial inteira | Tamanho do fluxo | Eventos |

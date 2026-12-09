@@ -4,6 +4,7 @@
 // Segurança: só loopback; token por execução (comparação em tempo constante); Origin do navegador precisa estar na lista; mensagens validadas e limitadas;
 // o executável do espectador vem de um arquivo de configuração local e nunca de uma requisição (os argumentos são fixos).
 import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { attachWebSocketServer } from '../unreal/ws.mjs';
@@ -12,6 +13,8 @@ import { createSession, createInbox } from '../../core/matchbridge/session.js';
 
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
 const MAX_EVENTS = 60000, MAX_SESSIONS = 8;
+// O WebSocket do Unreal (libwebsockets) sempre envia este Origin; só vale para o papel viewer, e o token continua obrigatório.
+const NATIVE_ORIGIN = 'http://127.0.0.1';
 
 export async function startRelay({ port = 0, host = '127.0.0.1', token = randomBytes(24).toString('hex'), allowedOrigins = [], viewerCommand = null, timeScale = 1, tickMs = 40, launchTimeoutMs = 30000, log = () => {} } = {}) {
   if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1') throw new Error('o relay só escuta em loopback');
@@ -93,7 +96,7 @@ export async function startRelay({ port = 0, host = '127.0.0.1', token = randomB
   const authorize = req => {
     const u = parse(req); if (!u) return false;
     const role = u.searchParams.get('role'), id = u.searchParams.get('session'), tok = u.searchParams.get('token');
-    return (role === 'manager' || role === 'viewer') && SESSION_ID.test(id || '') && safeEq(tok || '', token) && originOk(req.headers.origin);
+    return (role === 'manager' || role === 'viewer') && SESSION_ID.test(id || '') && safeEq(tok || '', token) && (originOk(req.headers.origin) || (role === 'viewer' && req.headers.origin === NATIVE_ORIGIN));
   };
   const http = createServer(async (req, res) => {
     const origin = req.headers.origin, allowed = originOk(origin) && !!origin;
@@ -134,7 +137,8 @@ export async function startRelay({ port = 0, host = '127.0.0.1', token = randomB
   };
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+// pathToFileURL: no Windows o pathname da URL nunca é igual ao caminho do argv
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const cfgPath = new URL('../../unreal/viewer.config.json', import.meta.url);
   let viewerCommand = null; try { const { readFileSync } = await import('node:fs'); const c = JSON.parse(readFileSync(cfgPath, 'utf8')); if (Array.isArray(c.command) && c.command.every(x => typeof x === 'string')) viewerCommand = c.command; } catch { /* sem espectador configurado */ }
   const origins = (process.env.ASU_ORIGINS || 'http://localhost:8765,http://127.0.0.1:8765').split(',');

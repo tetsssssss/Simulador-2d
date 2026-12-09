@@ -51,7 +51,7 @@ test('fixtures gravadas: 3 esportes, todas as mensagens válidas, seq contíguo,
 
 test('fixtures não derivam: gravar de novo com a mesma semente reproduz byte a byte (determinismo dos motores)', async () => {
   const fresh = { mlb: recordMlb({ seed: FIXTURE_SEEDS.mlb }), nhl: recordNhl({ seed: FIXTURE_SEEDS.nhl }), nfl: await recordNfl({ seed: FIXTURE_SEEDS.nfl }) };
-  for (const sport of Object.keys(fresh)) assert.equal(lines(fresh[sport]), readFileSync(new URL(`../unreal/fixtures/${sport}.matchbridge.jsonl`, import.meta.url), 'utf8'), `${sport} mudou: rode node tools/matchbridge/make_fixtures.mjs e revise o diff`);
+  for (const sport of Object.keys(fresh)) assert.equal(lines(fresh[sport]), readFileSync(new URL(`../unreal/fixtures/${sport}.matchbridge.jsonl`, import.meta.url), 'utf8').replace(/\r\n/g, '\n'),`${sport} mudou: rode node tools/matchbridge/make_fixtures.mjs e revise o diff`);
   assert.notEqual(recordMlb({ seed: 'other' }).done.digest, fresh.mlb.done.digest, 'semente diferente = outro jogo');
 });
 

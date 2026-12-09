@@ -1,5 +1,12 @@
 # Relatório de build
 
+## Windows (2026-12-08) — substitui o que está abaixo sobre o Unreal
+Windows 10, Unreal Engine 5.8, Visual Studio 2022 Build Tools (MSVC 14.44), Node 24.
+`SportAmericansEditor` e o pacote Win64 Development (`BUILD_UNREAL.bat` usa o mesmo comando) compilaram; pacote ≈ 900 MB.
+Corrigido: plugin `WebSockets` inexistente no `.uproject`; módulo `InputCore` faltando; relay e gravador não rodavam no Windows (comparação de caminho por `URL.pathname`); relay recusava o `Origin: http://127.0.0.1` que o Unreal envia.
+
+## Histórico (ambiente Linux anterior)
+
 ## Ambiente observado
 Linux 6.18, 4 CPUs, 16 GB RAM, **sem GPU**. Node v22.23.4, Python 3.13.18, g++ 13.3.0, clang 18.1.3, Chromium (Chrome for Testing) 153.0.8010.12 + Playwright.
 **Unreal Engine: não instalado** (`UnrealEditor` ausente). Windows/MSVC/Wine: ausentes. Nenhuma versão do Unreal foi escolhida: `SportAmericans.uproject` deixa `EngineAssociation` vazio de propósito (o plano antigo cita UE 5.8 sem verificação; confirmar na instalação).
