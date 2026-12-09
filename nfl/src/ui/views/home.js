@@ -1,5 +1,5 @@
 // Home / Dashboard: franchise hero, next game, last result, division, injuries, leaders, news, schedule, team stats.
-import { esc, avatar, teamLogo, ovrBadge, ratingsOf, pid } from '../components.js';
+import { esc, avatar, teamLogo, ovrBadge99, ratingsOf, pid } from '../components.js';
 import { nextGame, lastGame, divisionTable, leagueRank, teamStrength, pct } from '../../game/career.js';
 import { buildLineups } from '../../nflEngine.js';
 
@@ -16,7 +16,7 @@ export function homeView(ctx) {
   const rank = leagueRank(c, state.teams);
   const team = state.roster.filter(p => p.team === c.team);
   const starters = state.roster.length ? buildLineups(state.roster, c.team, c.team) : { offense: [], defense: [] };
-  const leaders = [...starters.offense, ...starters.defense].map(p => ({ p, o: ratingsOf(p).o })).sort((a, b) => b.o - a.o).slice(0, 6);
+  const leaders = [...starters.offense, ...starters.defense].map(p => ({ p, o: ratingsOf(p).w })).sort((a, b) => b.o - a.o).slice(0, 6);
   const oppT = ng ? teamBy(ng.opp) : null;
   const strength = abbr => (state.roster.length ? Math.round(teamStrength(state.roster, abbr)) : '—');
   const ts = c.teamStats || { games: 0 };
@@ -34,6 +34,7 @@ export function homeView(ctx) {
       <div class="hn-actions"><button class="primary" id="playNext">▶ Jogar</button><button id="simNext">⏭ Simular</button></div>` : `<small class="eyebrow">Temporada encerrada</small><h3>${rec(st)}</h3>`}
     </div>
   </section>
+  <div class="season-prog" title="jogos do calendário já disputados"><span>Temporada ${c.season}</span><div class="sp-track"><i style="width:${sched.length ? Math.round(100 * sched.filter(g => g.result).length / sched.length) : 0}%"></i></div><b>${sched.filter(g => g.result).length}/${sched.length} jogos</b></div>
   <div class="dash-grid">
     <div class="panel"><div class="panel-h"><b>Último resultado</b></div>${lg ? `<div class="last-res ${lg.result.w}">${teamLogo(teamBy(lg.opp), 'md')}<div><b>${lg.result.w} ${lg.result.us}-${lg.result.them}</b><small>Semana ${lg.week} ${lg.home ? 'vs' : '@'} ${esc(lg.opp)}</small></div></div>` : '<p class="muted">Nenhum jogo disputado.</p>'}
       <div class="panel-h" style="margin-top:12px"><b>Calendário</b><a href="#career">ver tudo</a></div>
@@ -45,7 +46,7 @@ export function homeView(ctx) {
       <div class="kpis">${[['Pts/j', ts.games ? (st.pf / Math.max(1, st.w + st.l + st.t)).toFixed(1) : '—'], ['Jds/j', per('yards')], ['Passe/j', per('passYds')], ['Corrida/j', per('rushYds')], ['TO', ts.turnovers ?? '—'], ['Sacks sof.', ts.sacksAllowed ?? '—']].map(([l, v]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
     </div>
     <div class="panel"><div class="panel-h"><b>Destaques do elenco</b><a href="#depth/${c.team}">depth chart</a></div>
-      <div class="leaders">${leaders.map(({ p, o }) => `<a class="leader" href="#player/${encodeURIComponent(pid(p))}">${avatar(p, 'md')}<div><b>${esc(p.full_name)}</b><small>${esc(p.depth_chart_position || p.position)} · #${esc(p.jersey_number || '—')}</small></div>${ovrBadge(o)}</a>`).join('') || '<p class="muted">Roster não carregado.</p>'}</div>
+      <div class="leaders">${leaders.map(({ p, o }) => `<a class="leader" href="#player/${encodeURIComponent(pid(p))}">${avatar(p, 'md')}<div><b>${esc(p.full_name)}</b><small>${esc(p.depth_chart_position || p.position)} · #${esc(p.jersey_number || '—')}</small></div>${ovrBadge99(o)}</a>`).join('') || '<p class="muted">Roster não carregado.</p>'}</div>
     </div>
     <div class="panel"><div class="panel-h"><b>Lesões</b><a href="#medical">médico</a></div>
       ${c.injuries.length ? c.injuries.slice(0, 5).map(i => { const p = team.find(x => (x.gsis_id || x.full_name) === i.id || x.full_name === i.name); return `<div class="inj-row">${p ? avatar(p, 'xs') : ''}<span><b>${esc(i.name)}</b> <small class="muted">${esc(i.position)} · ${esc(i.type)}</small></span><b class="bad">${i.weeks} sem.</b></div>`; }).join('') : '<p class="muted">Elenco saudável.</p>'}
@@ -79,7 +80,7 @@ function welcome(ctx) {
   content.innerHTML = `
   <section class="hero welcome" style="--tc:#123a63"><div class="hero-id"><div class="brand-mark big">ASU</div><div><small class="eyebrow">American Sports Universe 2D</small><h2>NFL Universe 2D</h2>
     <div class="hero-meta"><span>${state.teams.length} franquias</span><span>${state.roster.length.toLocaleString('pt-BR') || '—'} atletas</span><span>${act || '—'} ativos</span><span>motor 2D 30 Hz</span></div></div></div>
-    <div class="hero-next"><small class="eyebrow">Comece por aqui</small><div class="hn-actions col"><a class="btn primary" href="#career">★ Nova carreira</a><a class="btn" href="#play">⚡ Quick Game</a></div></div></section>
+    <div class="hero-next"><small class="eyebrow">Comece por aqui</small><div class="hn-actions col">${slots.length ? (() => { const a = slots.find(x => x.slot === state.slot) || [...slots].sort((x, y) => (y.save.updatedAt || 0) - (x.save.updatedAt || 0))[0]; return `<button class="btn primary" data-load="${a.slot}">▶ Continuar: ${esc(a.save.metadata.name)} · T${a.save.metadata.season} S${a.save.metadata.week} · ${esc(a.save.metadata.record)}</button>`; })() : ''}<a class="btn ${slots.length ? '' : 'primary'}" href="#career">★ Nova carreira</a><a class="btn" href="#play">⚡ Quick Game</a></div></div></section>
   <div class="dash-grid">
     <div class="panel"><div class="panel-h"><b>Saves</b><a href="#career">gerenciar</a></div>${slots.length ? slots.map(s => `<div class="save-row">${teamLogo(teamBy(s.save.metadata.team), 'sm')}<span><b>${esc(s.save.metadata.name)}</b><small class="muted">${esc(s.save.metadata.record)} · semana ${s.save.metadata.week}</small></span><button data-load="${s.slot}">Carregar</button></div>`).join('') : '<p class="muted">Nenhum save ainda.</p>'}</div>
     <div class="panel"><div class="panel-h"><b>Modos de jogo</b></div><div class="shortcuts">

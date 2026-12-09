@@ -1,0 +1,2 @@
+# Keep this original rink material self-contained in ZIP overlays.
+*.uasset -filter -diff -merge -text

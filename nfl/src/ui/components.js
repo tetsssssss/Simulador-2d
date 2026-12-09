@@ -3,6 +3,7 @@
 import { playerPhoto, fallbackDataUri, logoUrl } from '../dataService.js';
 import { ATTRIBUTES, makeRatings, overall, keyForAttribute } from '../ratings.js';
 import { positionGroup, detailedPosition } from '../sim/attributes.js';
+import { weightedOvr } from './attrView.js';
 
 export function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m])); }
 export const pid = p => p.gsis_id || p.full_name;
@@ -35,12 +36,14 @@ export function teamLogo(t, size = 'sm') {
 }
 
 export function ovrClass(o) { return o >= 150 ? 'ovr-elite' : o >= 135 ? 'ovr-good' : o >= 115 ? 'ovr-avg' : 'ovr-low'; }
+export const ovrClass99 = w => w >= 80 ? 'ovr-elite' : w >= 68 ? 'ovr-good' : w >= 57 ? 'ovr-avg' : 'ovr-low';
+export function ovrBadge99(w) { return `<span class="ovr ${ovrClass99(w)}" title="OVR ponderado da posição (0–99)">${w}</span>`; }
 export function ovrBadge(o, big = false) { return `<span class="ovr ${ovrClass(o)} ${big ? 'ovr-big' : ''}">${o}</span>`; }
 
 const ratingCache = new WeakMap();
 export function ratingsOf(p) {
   let c = ratingCache.get(p);
-  if (!c) { const r = makeRatings(p); c = { r, o: overall(p, r) }; ratingCache.set(p, c); }
+  if (!c) { const r = makeRatings(p); c = { r, o: overall(p, r), w: weightedOvr(r, groupOf(p)) }; ratingCache.set(p, c); }
   return c;
 }
 

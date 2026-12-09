@@ -30,7 +30,7 @@ export const NFL_SPEC = {
   injuries: { perPlayerGame: 0.011, irGames: 4, table: [['Isquiotibial', 1, 4], ['Tornozelo', 1, 4], ['Ombro', 2, 6], ['Joelho (LCM)', 3, 8], ['Concussão', 1, 3], ['Costas', 1, 5], ['LCA', 14, 17]] },
   salary: { min: 0.84, max: 45, floorOvr: 60, curve: 2.0 }, positionPremium: { QB: 1.7, DL: 1.15, WR: 1.1, OL: 1.0, DB: 0.95, TE: 0.8, LB: 0.8, RB: 0.65, K: 0.3, P: 0.25, LS: 0.2 },
   cap: { limit: 279.2, kind: 'hard', label: 'Salary cap (referência 2025)' },
-  roster: { max: 53, min: 46 }, minorsLabel: 'para o practice squad', trade: { surplusWeight: 0.9 }, waivers: true,
+  roster: { max: 53, min: 46, minors: 17 }, minorsLabel: 'para o practice squad', trade: { surplusWeight: 0.9 }, waivers: true,
   draft: { rounds: 7, positions: ['QB', 'RB', 'WR', 'WR', 'TE', 'T', 'G', 'C', 'DE', 'DT', 'OLB', 'ILB', 'CB', 'CB', 'S', 'K'], potMean: 70, potSd: 8, gapMean: 12, gapSd: 5, ageMin: 21, ageMax: 23, undraftedKeep: 72,
     rookieContract: s => ({ sal: Math.max(0.84, +(11 - s.overall * 0.045).toFixed(2)), yrs: s.round === 1 ? 5 : 4, kind: 'ROOKIE' }), initialStatus: p => (p.ovr >= 58 ? 'ACT' : 'MIN') },
   tactics: [
@@ -69,11 +69,11 @@ export const NFL_SPEC = {
     return { teams, players, note: `Elencos: ${src} (${players.length} atletas com idade real). Contratos estimados (sem dados reais de salário).` };
   },
   async ensureRuntime() { if (rows.size) return; const { rows: rs } = await loadRows(); for (const r of rs) rows.set(`nfl-${r.gsis_id || r.full_name.replace(/\W/g, '')}`, r); },
-  async simulateGame(c, h, a, seed) {
+  async simulateGame(c, h, a, seed, opts = {}) {
     await this.ensureRuntime();
     const list = Object.values(c.players).filter(p => (p.t === h || p.t === a) && p.st === 'ACT' && !p.inj);
     const roster = list.map(p => rowFor(p)), byId = new Map(list.map(p => [String(rowFor(p).gsis_id), p]));
-    const g = await simulateGame({ roster, home: h, away: a, seed, quarterMin: c.settings.nflQuarter || 15, coach: { home: engineConfig(this, c, h), away: engineConfig(this, c, a) } });
+    const g = await simulateGame({ roster, home: h, away: a, seed, quarterMin: c.settings.nflQuarter || 15, postseason: !!opts.postseason, coach: { home: engineConfig(this, c, h), away: engineConfig(this, c, a) } });
     const lines = [];
     for (const bp of Object.values(g.box?.players || {})) {
       const cp = byId.get(String(bp.id)); if (!cp) continue;
@@ -82,7 +82,7 @@ export const NFL_SPEC = {
       if (bp.pass?.att) { l.passYds = bp.pass.yds || 0; l.passTd = bp.pass.td || 0; l.int = bp.pass.int || 0; }
       lines.push([cp.id, l]);
     }
-    return { hs: g.homeScore, as: g.awayScore, ot: false, lines, engine: true };
+    return { hs: g.homeScore, as: g.awayScore, ot: g.quarter >= 5, lines, engine: true };
   },
   statLine(p, rng, { teamScore }) {
     if (p.role !== 'S') return {};

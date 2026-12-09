@@ -108,10 +108,12 @@ test('match: headless full game with the engine is deterministic and consistent'
   const g = await run(), h = await run();
   assert.equal(g.over, true);
   assert.deepEqual([g.homeScore, g.awayScore, g.playNo], [h.homeScore, h.awayScore, h.playNo]);
-  const tds = g.scoring.filter(s => s.text.startsWith('TD')).length, sf = g.scoring.filter(s => s.text === 'Safety').length;
-  assert.equal(g.homeScore + g.awayScore, tds * 7 + sf * 2);
+  // Every point is in the scoring log with its value (TD 6 + PAT kicked, FG 3, safety 2).
+  const pts = t => g.scoring.filter(s => s.team === t).reduce((a, s) => a + s.pts, 0);
+  assert.deepEqual([pts('SEA'), pts('NE')], [g.homeScore, g.awayScore]);
+  for (const s of g.scoring) assert.ok([2, 3, 6, 7].includes(s.pts), s.text);
   const plays = Object.values(g.box.teams).reduce((n, t) => n + t.plays, 0);
-  assert.equal(plays, g.playNo);
+  assert.equal(plays + (g.stPlays || 0), g.playNo);
 });
 
 test('career: week completes with engine score, standings and schedule advance', () => {

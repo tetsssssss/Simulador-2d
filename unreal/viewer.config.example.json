@@ -1,0 +1,3 @@
+{
+  "command": ["C:/Caminho/unreal/SportAmericans/Build/Package/Windows/SportAmericans/Binaries/Win64/SportAmericans.exe", "-windowed", "-ResX=1600", "-ResY=900", "-MatchRate=4"]
+}

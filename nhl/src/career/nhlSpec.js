@@ -31,13 +31,13 @@ export const NHL_SPEC = {
   v3: NHL_V3,
   sport: 'nhl', label: 'NHL', confLabel: 'Conferência', starOvr: 80, usePoints: true, homeAdvantage: 1.5, aiTradeRate: 0.025,
   calendar: { games: 82, crossesYear: true, startMonth: 10, startDay: 8, slateDays: 2.2, firstSeason: 2026 },
-  scoring: { kind: 'poisson', mean: 3.05, k: 0.018, ties: false, otLoss: true, otAdds: 1 },
+  scoring: { kind: 'poisson', mean: 3.05, k: 0.018, ties: false, otLoss: true, otAdds: 1, tieBoost: 0.24 },   // tieBoost: real NHL ~23 % of games go to OT/SO (plain Poisson gave 15.7 %, measured 2026-11-26)
   playoffs: { perConf: 8, byes: 0, bestOf: [7, 7, 7, 7], names: ['1ª rodada', '2ª rodada', 'Final de conferência', 'Stanley Cup Final'] },
   ageCurve: { growthEnd: 24, peakEnd: 30, decline: 1.6, retireMin: 34 },
   injuries: { perPlayerGame: 0.0055, irGames: 7, table: [['Lower-body', 1, 6], ['Upper-body', 1, 8], ['Concussão', 3, 15], ['Joelho', 8, 30], ['Ombro', 5, 25], ['Mão', 4, 12]] },
   salary: { min: 0.78, max: 16, floorOvr: 58, curve: 1.7 }, positionPremium: { G: 0.85, D: 0.95 },
   cap: { limit: 95.5, kind: 'hard', label: 'Salary cap (referência 2025-26)' },
-  roster: { max: 23, min: 20 }, minorsLabel: 'para a AHL', trade: { surplusWeight: 1.2 }, waivers: true,
+  roster: { max: 23, min: 20, minors: 27 }, minorsLabel: 'para a AHL', trade: { surplusWeight: 1.2 }, waivers: true,
   draft: { rounds: 7, positions: ['C', 'C', 'LW', 'RW', 'D', 'D', 'G'], potMean: 66, potSd: 8, gapMean: 15, gapSd: 5, ageMin: 18, ageMax: 19, undraftedKeep: 70,
     rookieContract: s => ({ sal: s.round === 1 ? 0.95 : 0.85, yrs: 3, kind: 'ELC' }), initialStatus: p => { if (p.ovr >= 64) return 'ACT'; p.lvl = p.age <= 19 ? (p.id.length % 3 === 0 ? 'EUROPE' : 'JUNIOR') : 'AHL'; return 'MIN'; } },
   tactics: [

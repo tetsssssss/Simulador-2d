@@ -1,7 +1,7 @@
 /* NFL Universe 2D — "Front Office / Broadcast" identity. Dense, scannable, dark. */
 :root{
-  --bg:#070b11;--bg2:#0b111a;--panel:#0f1722;--panel2:#141f2d;--panel3:#1a2738;--line:#1f2d3f;--line2:#2b3d54;
-  --text:#e9f0f7;--muted:#8295aa;--dim:#5d7086;
+  --bg:#10151D;--bg2:#0d1219;--panel:#202936;--panel2:#252f3e;--panel3:#2c3748;--red:#C92335;--gold:#D6B45C;--line:#1f2d3f;--line2:#2b3d54;
+  --text:#F3F5F7;--muted:#8295aa;--dim:#7a8ea6;
   --accent:#2fe08f;--accent-d:#16a96a;--blue:#4d9bff;--gold:#f5c04a;--danger:#ff5d5d;--warn:#ffae42;
   --elite:#2fe08f;--good:#9be15d;--avg:#f5c04a;--low:#ff7a59;
   --r:10px;--r2:6px;--side:224px;--shadow:0 6px 24px rgba(0,0,0,.35);
@@ -339,6 +339,9 @@ div.preset{display:flex}
 .live-comm .lc-line.p2 .lc-x { font-weight: 600; }
 .live-comm .lc-line.p3 .lc-x { font-weight: 800; }
 .live-comm .tone-score { border-left-color: #f5c542; }
+.live-comm .tone-color { border-left-color: #5aa9ff; font-style: italic; opacity: .92; }
+.live-comm .lc-head { flex-wrap: wrap; gap: 6px; }
+.live-comm .lc-mode { min-width: 92px; width: auto; padding: 2px 6px; font-size: 12px; background: #0f1824; color: var(--text, #e8eef7); border: 1px solid var(--line2, #2a3a4e); border-radius: 6px; }
 .live-comm .tone-turnover { border-left-color: #ff5d5d; }
 .live-comm .tone-bad { border-left-color: #ff8f5d; }
 .live-comm .tone-good { border-left-color: #4fd18b; }
@@ -356,5 +359,48 @@ div.preset{display:flex}
 .rc-why>b{font-size:10px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
 .rc-why i{font-style:normal;font-weight:800;color:#8fb7ff;margin-right:4px}
 .result-pop .rcard{max-width:min(560px,92vw)}
+/* The pop-up sits over the action between plays: keep it to headline + yards. Tackle, concept and "Por que terminou" stay in the Em jogo panel and the game log. */
+.result-pop .rc-why,.result-pop .rc-tk,.result-pop .rc-def{display:none}
 .logline .lwhy{display:block;color:#9fb2c8;font-size:11px}
 #camSeg button.on{background:rgba(78,161,255,.18);border-color:#4ea1ff;color:#d6e8ff}
+
+/* ---------- Premium attributes (profile) ---------- */
+.ovr-prem{background:linear-gradient(160deg,var(--gold),#a98a3e);color:#1a1405;box-shadow:0 0 0 2px rgba(214,180,92,.35)}
+.prem-attrs{margin:12px 0;background:var(--panel);border:1px solid var(--line2);border-top:3px solid var(--red);border-radius:var(--r);padding:12px 14px}
+.pa-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:8px}
+.pa-col h4{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);margin-bottom:6px}
+.pa-row{display:grid;grid-template-columns:minmax(110px,1.3fr) 1fr 30px;align-items:center;gap:8px;padding:3px 0;font-size:13px}
+.pa-row span i{font-style:normal;color:var(--muted);margin-left:3px;font-size:11px}
+.pa-bar{height:6px;border-radius:4px;background:#0c1118;overflow:hidden}.pa-bar i{display:block;height:100%;border-radius:4px;background:currentColor}
+.pa-bar .a-elite{background:var(--elite)}.pa-bar .a-good{background:var(--good)}.pa-bar .a-avg{background:var(--avg)}.pa-bar .a-low{background:var(--low)}
+.pa-row b{text-align:right}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:900px){.pa-grid{grid-template-columns:1fr}}
+
+/* ---------- HUD field strip ---------- */
+.fieldstrip{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:4px 10px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;font-size:11px;font-weight:700;color:var(--muted);min-height:26px}
+.fieldstrip:empty{display:none}
+.fs-track{position:relative;flex:1;height:10px;border-radius:5px;background:#0c1118;overflow:hidden}
+.fs-track i{position:absolute;top:0;bottom:0}
+.fs-rz{left:80%;right:0;background:rgba(201,35,53,.28)}
+.fs-gain{background:rgba(214,180,92,.35)}
+.fs-fd{width:3px;margin-left:-1px;background:var(--gold)}
+.fs-ball{width:10px;margin-left:-5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--red)}
+.fs-lab{color:var(--text);white-space:nowrap}.fs-lab b{color:#ff6b7a}
+.hud-compact .fieldstrip{display:none}
+
+.season-prog{display:flex;align-items:center;gap:10px;margin:10px 0;padding:6px 12px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;font-size:12px;font-weight:700}
+.sp-track{flex:1;height:8px;border-radius:4px;background:#0c1118;overflow:hidden}.sp-track i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold))}
+
+/* Playbook (diagramas) */
+.pb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:8px 0 18px}
+.pb-card{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:10px}
+.pb-h{font-weight:700;margin-bottom:6px}.pb-s{font-size:11.5px;color:var(--muted,#9aa6b5);margin-top:6px;line-height:1.4}
+.pb-svg{width:100%;height:auto;display:block;border-radius:6px}.pb-bg{fill:#14301f}
+.pb-yd{stroke:#ffffff22;stroke-width:1}.pb-los{stroke:var(--red);stroke-width:2}
+.pb-route{stroke:var(--gold);stroke-width:2.2}.pb-dash{stroke-dasharray:4 3}.pb-dash2{stroke:#9fb4cc;stroke-dasharray:3 3}.pb-rush{stroke:var(--red)}
+.pb-arrow{fill:var(--gold)}.pb-arrow2{fill:#9fb4cc}.pb-arrow3{fill:var(--red)}
+.pb-ol{fill:#e8edf3;stroke:#0008}.pb-wr{fill:var(--gold);stroke:#0008}.pb-qb{fill:#fff;stroke:var(--red);stroke-width:2}
+.pb-def{fill:#4a90d9;stroke:#0008}.pb-rusher{fill:var(--red);stroke:#0008}.pb-offdim{fill:#ffffff40}
+.pb-zone{fill:#4a90d922;stroke:#4a90d977;stroke-dasharray:3 2}.pb-deep{fill:#4a90d915}.pb-man{stroke:#4a90d9;stroke-width:1.2;stroke-dasharray:2 2}
+.pb-t{font-size:6px;fill:#10151D;text-anchor:middle;font-weight:700;pointer-events:none}

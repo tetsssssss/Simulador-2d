@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D Character Lab</title>
+<style>
+:root{--bg:#10151D;--panel:#202936;--line:#2c3748;--text:#F3F5F7;--muted:#9aa6b5;--gold:#D6B45C;--red:#C92335}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px system-ui}
+#app{display:grid;grid-template-columns:300px 1fr 300px;height:100%}
+aside{background:var(--panel);padding:10px;overflow:auto;border-right:1px solid var(--line)}aside.r{border-right:0;border-left:1px solid var(--line)}
+h1{font-size:15px;margin:0 0 8px;color:var(--gold)}h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 0 6px}
+label{display:block;margin:6px 0 2px;color:var(--muted)}select,input,textarea,button{width:100%;box-sizing:border-box;background:#151c26;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px}
+button{cursor:pointer;margin-top:6px}button.on{border-color:var(--gold);color:var(--gold)}
+.row{display:flex;gap:6px}.row>*{flex:1}
+#view{position:relative}canvas{width:100%;height:100%;display:block}
+#hud{position:absolute;left:10px;top:8px;pointer-events:none;text-shadow:0 1px 2px #000;line-height:1.5}
+#tags{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:space-around;pointer-events:none;color:var(--muted)}
+pre{white-space:pre-wrap;font-size:11px;background:#151c26;padding:8px;border-radius:6px;max-height:340px;overflow:auto}
+.warn{color:#f0b35a}
+</style></head>
+<body><div id="app">
+<aside>
+  <h1>3D Character Lab</h1>
+  <label>Modalidade</label><select id="sport"><option value="nfl">NFL</option><option value="nhl">NHL</option><option value="mlb">MLB</option></select>
+  <label>Posição</label><select id="pos"></select>
+  <label>Jogador do banco (<span id="pcount">0</span>)</label><select id="player"></select>
+  <button id="proc">🎲 Atleta procedural (nova seed)</button>
+  <label>Idade (evolução na carreira)</label><input id="age" type="range" min="19" max="40" value="26"><div id="ageV" class="muted"></div>
+  <h2>Uniforme</h2>
+  <div class="row"><input id="c1" type="color" value="#0a2870"><input id="c2" type="color" value="#ffd23f"></div>
+  <div class="row"><input id="num" placeholder="Nº" value="12"><input id="nm" placeholder="Nome" value=""></div>
+  <h2>Animação</h2><select id="clip"></select>
+  <h2>Visualização</h2>
+  <div class="row"><button id="rot" class="on">⟳ 360°</button><button id="wire">Wireframe</button></div>
+  <div class="row"><button id="cmp" class="on">Comparar base</button><button id="ref">Ref. Meshy</button></div>
+  <button id="hdBtn" class="on">Modelo HD</button>
+  <button id="meshyBtn">Malha Meshy riggada (NFL/NHL)</button>
+</aside>
+<div id="view"><canvas id="c"></canvas><div id="hud"></div><div id="tags"><span id="tA">sem biotipo (base)</span><span id="tB">com identidade</span><span id="tC"></span></div></div>
+<aside class="r">
+  <h2>Identidade (factory)</h2><pre id="idj"></pre>
+  <h2>Registro de problemas</h2><textarea id="log" rows="6" placeholder="Anote problemas visuais (fica salvo neste navegador)"></textarea>
+</aside></div>
+<script type="module">
+// Dev tool (Sport American 3D Character Lab). Open /core/char3d/lab.html on a local server. Not part of the game UI.
+import { createStage } from '../render3d/stage.js';
+import { createAthleteFactory } from '../render3d/athletes.js';
+import { athleteIdentity, BIOTYPES } from './factory.js';
+const $ = s => document.getElementById(s);
+const BASE = new URL('../../', import.meta.url).pathname;
+const stage = await createStage($('c'), { quality: 'high' }); const { pc, app } = stage;
+const resize = () => { const r = $('view').getBoundingClientRect(); stage.resize(r.width, r.height); }; addEventListener('resize', resize); resize();
+stage.root.children.filter(c => c.name === 'marker').forEach(m => m.destroy());
+const factory = createAthleteFactory(stage, { base: BASE });
+try { const s = localStorage.getItem('char3d_lab_log'); if (s) $('log').value = s; } catch {}
+$('log').oninput = () => { try { localStorage.setItem('char3d_lab_log', $('log').value); } catch {} };
+
+// ---- databases (real players) ----
+async function loadPlayers(sport) {
+  if (sport === 'nfl') { const t = await (await fetch(BASE + 'nfl/data/roster_2026.csv')).text(); const L = t.trim().split('\n'), h = L[0].split(','), ix = k => h.indexOf(k);
+    return L.slice(1).map(l => l.split(',')).filter(r => r[ix('height')]).map(r => ({ id: r[ix('gsis_id')], name: r[ix('full_name')], pos: r[ix('depth_chart_position')] || r[ix('position')], height: r[ix('height')], weight: r[ix('weight')], num: r[ix('jersey_number')] })); }
+  if (sport === 'nhl') return (await (await fetch(BASE + 'nhl/data/roster_snapshot.json')).json()).players.map(p => ({ id: p.id, name: p.name?.default || p.name || '', pos: p.pos, num: p.num }));
+  return Object.values((await (await fetch(BASE + 'mlb/data/roster_snapshot.json')).json()).teams).flatMap(t => t.players).map(p => ({ id: p.id, name: p.name, pos: p.pos === 'P' ? 'SP' : p.pos, num: p.num, age: p.age, hand: { bats: p.bats, throws: p.throws } }));
+}
+const KIT = (sport, pos) => sport === 'nfl' ? 'football' : sport === 'nhl' ? (pos === 'G' ? 'goalie' : 'hockey') : 'baseball';
+let meshy = false, players = [], cur = null, A = null, B = null, R = null, procSeed = 0, rotate = true, wire = false, showCmp = true, showRef = false, hd = true, tris = 0;
+
+async function setSport() {
+  players = await loadPlayers($('sport').value); $('pcount').textContent = players.length;
+  const pos = [...new Set(players.map(p => p.pos))].sort(); $('pos').innerHTML = pos.map(p => `<option>${p}</option>`).join(''); setPos();
+}
+function setPos() { const L = players.filter(p => p.pos === $('pos').value).slice(0, 300); $('player').innerHTML = L.map(p => `<option value="${p.id}">${p.num ? '#' + p.num + ' ' : ''}${p.name}</option>`).join(''); procSeed = 0; pickPlayer(); }
+function pickPlayer() { const p = players.find(x => String(x.id) === $('player').value); cur = p ? { ...p } : null; spawnAll(); }
+$('proc').onclick = () => { procSeed++; cur = { id: `lab-${$('sport').value}-${Date.now().toString(36)}-${procSeed}`, name: 'Procedural', pos: $('pos').value, num: String(10 + procSeed % 89) }; spawnAll(); };
+
+function countTris(e) { let n = 0; e.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { const pr = mi.mesh?.primitive?.[0]; if (pr) n += Math.round(pr.count / 3); })); return n; }
+function setWire(e) { e.findComponents('render').forEach(r => { r.renderStyle = wire ? pc.RENDERSTYLE_WIREFRAME : pc.RENDERSTYLE_SOLID; }); }
+let spawnTok = 0;
+async function spawnAll() {
+  const tok = ++spawnTok, sport = $('sport').value; if (!cur) return;
+  const age = Number($('age').value); $('ageV').textContent = `${age} anos`;
+  const id = athleteIdentity({ sport, id: cur.id, pos: cur.pos, height: cur.height, weight: cur.weight, age, hand: cur.hand || null });
+  $('idj').textContent = JSON.stringify(id, null, 1) + (id.estimated.length ? `\n\n⚠ estimado (sem dado no banco): ${id.estimated.join(', ')}` : '');
+  const kit = KIT(sport, cur.pos) + (meshy && (sport === 'nfl' || (sport === 'nhl' && cur.pos !== 'G')) ? '_meshy' : ''), c1 = $('c1').value, c2 = $('c2').value;
+  for (const x of [A, B]) x?.dispose(); A = B = null;
+  const mk = async () => { const a = await factory.spawn(kit, { hd, color: c1, color2: c2 }); a.setIdentity({ number: $('num').value || cur.num || '', name: ($('nm').value || cur.name || '').split(' ').slice(-1)[0], jersey: c1 }); return a; };
+  const b = await mk(); if (tok !== spawnTok) { b.dispose(); return; }
+  b.setLook(id); B = b;
+  if (showCmp) { const a = await mk(); if (tok !== spawnTok) { a.dispose(); return; } A = a; }
+  layout(); tris = countTris(B.entity);
+  const clips = [...B.clips.keys()].sort(); const was = $('clip').value; $('clip').innerHTML = clips.map(c => `<option ${c === was ? 'selected' : ''}>${c}</option>`).join('');
+  playClip(); [A, B].forEach(x => x && setWire(x.entity));
+  $('tB').textContent = `${id.biotype.label} · ${id.heightCm} cm · ${id.weightKg} kg${id.estimated.some(k => k === 'height' || k === 'weight') ? ' (estimado)' : ''}`;
+  window.__lab = { ready: true, identity: id, tris, kit, clips: clips.length, biotypes: BIOTYPES[sport].length };
+}
+function layout() {
+  const n = 1 + (showCmp ? 1 : 0) + (showRef ? 1 : 0), xs = n === 3 ? [-1.25, 0, 1.25] : n === 2 ? [-0.65, 0.65] : [0]; let i = 0;
+  if (A && showCmp) A.entity.setLocalPosition(xs[i++], 0, 0);
+  if (B) B.entity.setLocalPosition(xs[i++], 0, 0);
+  if (R) R.setLocalPosition(xs[i++] ?? 1.25, 0, 0);
+  if (n === 3 && dist < 5.6) dist = 5.6;
+  $('tA').style.visibility = showCmp ? 'visible' : 'hidden'; $('tC').textContent = showRef ? 'referência Meshy (malha estática)' : '';
+}
+function playClip() { const c = $('clip').value; for (const x of [A, B]) if (x && c) x.play(c, { loop: true, blend: 0.1 }); }
+async function toggleRef() {
+  showRef = !showRef; $('ref').classList.toggle('on', showRef);
+  if (!showRef) { R?.destroy(); R = null; layout(); return; }
+  const sport = $('sport').value, url = BASE + 'assets/models/meshy/' + (sport === 'nhl' ? 'hockey_player.glb' : 'football_player.glb');
+  app.assets.loadFromUrl(url, 'container', (err, asset) => { if (err || !showRef) return; R = asset.resource.instantiateRenderEntity(); stage.root.addChild(R);
+    const mat = new pc.StandardMaterial(); mat.diffuse = new pc.Color(0.72, 0.72, 0.75); mat.update(); R.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { mi.material = mat; }));
+    R.setLocalScale(1, 1, 1); layout();
+    let minY = Infinity; R.findComponents('render').forEach(r => r.meshInstances.forEach(mi => { minY = Math.min(minY, mi.aabb.getMin().y); })); if (Number.isFinite(minY)) R.translate(0, -minY, 0); });   // Meshy origin is mid-body: stand it on the ground
+}
+// camera orbit: drag to rotate, wheel to zoom
+let yaw = 0, dist = 4.2, drag = null;
+$('c').addEventListener('pointerdown', e => { drag = { x: e.clientX, yaw }; rotate = false; $('rot').classList.remove('on'); });
+addEventListener('pointerup', () => { drag = null; }); addEventListener('pointermove', e => { if (drag) yaw = drag.yaw - (e.clientX - drag.x) * 0.4; });
+$('c').addEventListener('wheel', e => { dist = Math.max(1.4, Math.min(9, dist * (e.deltaY > 0 ? 1.1 : 0.9))); e.preventDefault(); }, { passive: false });
+let ft = 0;
+app.on('update', dt => {
+  if (rotate) yaw += dt * 25; const r = yaw * Math.PI / 180;
+  stage.camera.setPosition(Math.sin(r) * dist, 1.35 + dist * 0.08, Math.cos(r) * dist); stage.camera.lookAt(0, 0.95, 0);
+  ft = ft * 0.9 + dt * 1000 * 0.1;
+  $('hud').innerHTML = `${$('sport').value.toUpperCase()} · ${cur?.name || ''} (${cur?.pos || ''})<br>Triângulos: ${tris.toLocaleString('pt-BR')} · quadro ${ft.toFixed(1)} ms · ${hd ? 'HD' : 'low-poly'}`;
+});
+$('sport').onchange = setSport; $('pos').onchange = setPos; $('player').onchange = () => { procSeed = 0; pickPlayer(); };
+$('age').oninput = spawnAll; $('c1').onchange = $('c2').onchange = $('num').onchange = $('nm').onchange = spawnAll; $('clip').onchange = playClip;
+$('rot').onclick = () => { rotate = !rotate; $('rot').classList.toggle('on', rotate); };
+$('wire').onclick = () => { wire = !wire; $('wire').classList.toggle('on', wire); [A, B].forEach(x => x && setWire(x.entity)); };
+$('cmp').onclick = () => { showCmp = !showCmp; $('cmp').classList.toggle('on', showCmp); spawnAll(); };
+$('hdBtn').onclick = () => { hd = !hd; $('hdBtn').classList.toggle('on', hd); spawnAll(); };
+$('ref').onclick = toggleRef;
+$('meshyBtn').onclick = () => { meshy = !meshy; $('meshyBtn').classList.toggle('on', meshy); spawnAll(); };
+window.__labApi = { forceLod: async l => { if (!B) return false; const r = await B.setLod(l); tris = countTris(B.entity); return r; }, lod: () => (B ? B.lod : null), setYaw: v => { rotate = false; yaw = v; }, setDist: v => { dist = v; }, select: async (sport, pos, idx = 0) => { $('sport').value = sport; await setSport(); $('pos').value = pos; setPos(); const o = $('player').options[idx]; if (o) { $('player').value = o.value; pickPlayer(); } }, toggleRef, setMeshy: v => { meshy = v; return spawnAll(); }, setAge: v => { $('age').value = v; return spawnAll(); }, setClip: c => { $('clip').value = c; playClip(); } };
+await setSport();
+</script></body></html>

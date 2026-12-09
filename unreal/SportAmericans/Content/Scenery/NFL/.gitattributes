@@ -1,0 +1,2 @@
+# Deliver only this small original scene as self-contained binary files in ZIP overlays.
+*.uasset -filter -diff -merge -text
